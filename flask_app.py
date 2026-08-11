@@ -15,6 +15,12 @@ import os
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, flash
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()  # picks up a local .env file if present (HF_TOKEN, WP_URL, etc.)
+except ImportError:
+    pass
+
 from core import engine
 
 app = Flask(__name__)
@@ -108,7 +114,7 @@ def generate():
         flash(f"Draft ready — SEO score {score}/100.", "success")
         return redirect(url_for("post_detail", post_id=post["id"]))
 
-    return render_template("generate.html")
+    return render_template("generate.html", hf_token_default=os.environ.get("HF_TOKEN", ""))
 
 
 @app.route("/posts")
@@ -178,6 +184,32 @@ def publish(post_id):
         flash(f"Social posting results: {social_results}", "info")
 
     return redirect(url_for("post_detail", post_id=post_id))
+
+
+@app.route("/export-audit.csv")
+def export_audit_csv():
+    """Downloads the most recent audit as a CSV — handy for sharing results
+    outside the app or importing into a spreadsheet."""
+    import csv
+    import io
+
+    if not LAST_AUDIT["results"]:
+        flash("Run an audit first — nothing to export yet.", "error")
+        return redirect(url_for("audit"))
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["URL", "Title", "Words", "SEO Score", "Action", "Confidence", "Reasoning"])
+    for r in LAST_AUDIT["results"]:
+        writer.writerow([r["url"], r["title"], r["word_count"], r["seo_score"],
+                          r["action"], r["confidence"], r["reasoning"]])
+
+    from flask import Response
+    return Response(
+        buffer.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=content_desk_audit.csv"},
+    )
 
 
 @app.errorhandler(404)

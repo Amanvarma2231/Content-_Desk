@@ -1,52 +1,106 @@
-# Content Desk
+<p align="center">
+  <img src="static/img/logo.svg" width="90" alt="Content Desk logo">
+</p>
 
-Content pruning & SEO optimization tool: crawls a website, audits every page's
-on-page SEO, recommends **Keep / Refresh / Consolidate / Remove**, generates
-SEO-friendly blog posts with a Hugging Face hosted LLM, publishes them
-locally or to WordPress, and can auto-post to X (Twitter), LinkedIn, and
-Facebook.
+<h1 align="center">Content Desk</h1>
+<p align="center">
+  Content pruning, SEO auditing, AI blog generation, and multi-channel publishing — in one tool with two interfaces.
+</p>
 
-Built with **one shared core** (`core/engine.py`) and **two interfaces** on
-top of it, as requested:
+<p align="center">
+  <img alt="Tests" src="https://github.com/Amanvarma2231/Content-_Desk/actions/workflows/tests.yml/badge.svg">
+  <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-blue">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
+  <img alt="Interfaces" src="https://img.shields.io/badge/interfaces-Flask%20%7C%20Tkinter-informational">
+</p>
 
-- **Flask** — a browser-based dashboard (`flask_app.py`)
-- **Tkinter** — a native desktop app (`desktop_app.py`)
+---
 
-Both call the exact same functions, so there's a single implementation of
-the actual logic and no duplicated business rules between the two UIs.
+## What it does
+
+Content Desk crawls a website, scores every page's on-page SEO, and tells you
+exactly what to do with it — **Keep, Refresh, Consolidate, or Remove** —
+following the standard content-pruning framework used by SEO teams. It can
+then write a new, SEO-structured blog post with an AI model, publish it
+locally or straight to WordPress, and share it to X, LinkedIn, or Facebook.
+
+Everything above is available through **two independent interfaces built on
+one shared engine** — a browser dashboard (Flask) and a native desktop app
+(Tkinter) — so there is exactly one implementation of the actual logic and
+zero duplicated business rules between the two.
+
+## Features
+
+| | |
+|---|---|
+| 🔍 **Site audit & content pruning** | Crawls a site, scores each page (title/meta length, H1s, word count, internal links, canonical tags), flags near-duplicate pages by TF-IDF similarity, and recommends Keep / Refresh / Consolidate / Remove with a confidence score and plain-English reasoning |
+| ✍️ **AI blog generation** | Writes an SEO-structured post (title, meta description, slug, Markdown body) from a topic and target keywords, using any Hugging Face hosted model |
+| 📊 **SEO scoring** | The same scoring engine grades both live pages and freshly generated drafts, so you can compare apples to apples |
+| 🚀 **Publishing** | Publish to a local HTML/Markdown file, or straight to WordPress via the REST API (Application Password auth) |
+| 📣 **Social auto-posting** | Optionally share a published post to X (Twitter), LinkedIn, or Facebook Pages |
+| 💾 **Persistence** | Every draft and publish is saved to a local SQLite database — nothing is lost on restart |
+| 📤 **CSV export** | Download any audit as a CSV for sharing or further analysis |
+| 🧪 **Tested** | 26 unit tests covering scoring, classification, duplicate detection, and persistence — run automatically on every push via GitHub Actions |
+| 🖥️ **Two interfaces, one engine** | Flask web dashboard and a Tkinter desktop app, both calling the same `core/engine.py` |
+
+## Architecture
+
+```
+                     ┌────────────────────┐
+                     │   core/engine.py    │   crawling · SEO scoring · pruning
+                     │   core/db.py        │   blog generation · publishing
+                     └─────────┬──────────┘   social posting · SQLite
+                    ┌──────────┴──────────┐
+                    │                     │
+            ┌───────▼───────┐    ┌────────▼────────┐
+            │  flask_app.py  │    │  desktop_app.py  │
+            │  (browser UI)  │    │  (Tkinter UI)     │
+            └────────────────┘    └───────────────────┘
+```
+
+Both interfaces are intentionally thin — they collect input, call into
+`core/engine.py`, and render the result. All the actual logic (what makes a
+page "thin," what counts as a near-duplicate, how a post gets scored) lives
+in one place and is unit-tested independently of either UI.
 
 ## Project structure
 
 ```
 content_desk/
 ├── core/
-│   ├── __init__.py
-│   └── engine.py          # crawling, SEO scoring, pruning, blog generation, publishing, social posting
-├── templates/              # Flask HTML templates (Bootstrap)
-│   ├── base.html
-│   ├── audit.html
-│   ├── generate.html
-│   ├── posts.html
-│   └── post_detail.html
-├── flask_app.py             # Flask web app entry point
-├── desktop_app.py           # Tkinter desktop app entry point
+│   ├── engine.py            # crawling, SEO scoring, pruning, blog generation, publishing, social posting
+│   └── db.py                 # SQLite persistence layer
+├── templates/                 # Flask HTML templates (custom design system, no framework CSS)
+├── static/
+│   ├── css/style.css          # design tokens + components
+│   └── img/logo.svg           # project logo
+├── tests/                     # 26 unit tests (core logic + persistence)
+├── .github/workflows/tests.yml # CI — runs the test suite on every push
+├── flask_app.py                # Flask web app entry point
+├── desktop_app.py              # Tkinter desktop app entry point
+├── .env.example                 # environment variable template
 ├── requirements.txt
+├── LICENSE
 └── README.md
 ```
 
 ## Setup
 
 ```bash
-# 1. Create and activate a virtual environment (recommended)
+git clone https://github.com/Amanvarma2231/Content-_Desk.git
+cd Content-_Desk
+
 python3 -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 
-# 2. Install dependencies
 pip install -r requirements.txt
 
 # Tkinter ships with the standard Python installer on Windows/macOS.
 # On Debian/Ubuntu Linux you may need it separately:
 sudo apt-get install python3-tk
+
+# Optional: copy the env template and fill in your own tokens
+cp .env.example .env
 ```
 
 ## Running
@@ -55,53 +109,13 @@ sudo apt-get install python3-tk
 ```bash
 python flask_app.py
 ```
-Then open **http://127.0.0.1:5000** in a browser.
+Open **http://127.0.0.1:5000**.
 
 **Tkinter (desktop app):**
 ```bash
 python desktop_app.py
 ```
-A native window opens with three tabs: Audit & Prune, Generate Blog, Publish.
-
-## What each feature needs
-
-| Feature | Requirement |
-|---|---|
-| Site audit / content pruning | Nothing extra — just a public URL |
-| Blog generation | A free Hugging Face token → https://huggingface.co/settings/tokens (accept the model's license once on its model page) |
-| Publish to WordPress | A WordPress **Application Password** (Users → Profile → Application Passwords) — not your login password |
-| Auto-post to X | API Key/Secret + Access Token/Secret from the X Developer Portal |
-| Auto-post to LinkedIn | An access token from LinkedIn's OAuth flow |
-| Auto-post to Facebook | A Page ID + Page Access Token from Meta's Graph API Explorer |
-
-Nothing is auto-posted unless you explicitly enable that platform's checkbox
-and fill in its credentials — everything defaults to off.
-
-## How it maps to the original request
-
-- **Content pruning & optimization** → `core/engine.py: audit_site()` crawls
-  the site, scores every page's SEO (`score_signals`), finds near-duplicate
-  pages (`find_near_duplicates`), and classifies each page
-  (`classify_page`) into Keep / Refresh / Consolidate / Remove.
-- **SEO-friendly blogs** → `generate_blog_post()` calls a Hugging Face model
-  with a prompt that enforces title length, meta description length,
-  keyword placement, and structured Markdown, then `analyze_text()` scores
-  the result the same way a live page is scored.
-- **Auto-post on social media** → `autopost_to_social()` posts to X,
-  LinkedIn, and Facebook once a post is published.
-- **Flask + Tkinter** → both front-ends are thin — all the logic above lives
-  once, in `core/engine.py`.
-
-## Notes for whoever reviews this
-
-- This was built and code-compiled/tested locally (`python -m py_compile`,
-  Flask test client hitting every route) in an environment without outbound
-  internet access, so live crawling / Hugging Face generation / WordPress
-  publishing could not be exercised end-to-end here — please test those
-  against a real site + token before final submission.
-- The in-memory `POSTS` list resets when either app restarts. Swap it for a
-  real database (SQLite is a one-line change with `sqlite3`) if persistence
-  across restarts is needed.
+Opens a native window with three tabs: Audit & Prune, Generate Blog, Publish.
 
 ## Running the tests
 
@@ -109,14 +123,42 @@ and fill in its credentials — everything defaults to off.
 python -m unittest discover tests -v
 ```
 
-26 unit tests cover the pure-logic pieces (no network needed): slug
-generation, SEO scoring, page classification (Keep/Refresh/Consolidate/
-Remove), near-duplicate detection, JSON extraction from the LLM response,
-and the SQLite persistence layer.
+26 tests, no network required — covers SEO scoring rules, page classification,
+near-duplicate detection, slug generation, LLM response parsing, and the
+SQLite layer. These also run automatically on every push via GitHub Actions
+(see the badge above).
 
-## Persistence (SQLite)
+## What each feature needs
 
-Both apps now save every generated/published post to `content_desk.db`
-(created automatically on first run) instead of only holding it in memory.
-Close the app, reopen it, and the Post Ledger / Posts tab still shows
-everything from before.
+| Feature | Requirement |
+|---|---|
+| Site audit / content pruning | Nothing extra — just a public URL |
+| Blog generation | A free Hugging Face token → [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) |
+| Publish to WordPress | A WordPress **Application Password** (Users → Profile → Application Passwords) — not your login password |
+| Auto-post to X | API Key/Secret + Access Token/Secret from the X Developer Portal |
+| Auto-post to LinkedIn | An access token from LinkedIn's OAuth flow |
+| Auto-post to Facebook | A Page ID + Page Access Token from Meta's Graph API Explorer |
+
+Nothing is auto-posted unless you explicitly enable that platform and fill in
+its credentials — everything defaults to off.
+
+## Design
+
+The UI follows an "editorial desk" concept — SEO scores render as circular
+stamp badges (like a grading mark), verdicts as proof-sheet tags, and results
+as a proof table, rather than a generic dashboard look. Full token system
+(colors, type, layout) in `static/css/style.css`.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Contact
+
+**Aman Varma**
+Python Developer — Web Automation & AI Tooling
+
+- GitHub: [github.com/Amanvarma2231](https://github.com/Amanvarma2231)
+- LinkedIn: [linkedin.com/in/aman-v-697771345](http://www.linkedin.com/in/aman-v-697771345)
+
+Open to feedback, issues, and pull requests.
