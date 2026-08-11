@@ -156,7 +156,7 @@ MIT — see [LICENSE](LICENSE).
 ## Contact
 
 **Aman Varma**
-Python Developer — Web Automation & AI Tooling
+Python Developer · Software Engineer
 
 - GitHub: [github.com/Amanvarma2231](https://github.com/Amanvarma2231)
 - LinkedIn: [linkedin.com/in/aman-v-697771345](http://www.linkedin.com/in/aman-v-697771345)
