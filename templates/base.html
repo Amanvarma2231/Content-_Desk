@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Content Desk{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <a class="brand" href="{{ url_for('audit') }}">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="">
+        <span class="brand-text">Content Desk<small>Audit · Draft · Publish</small></span>
+      </a>
+      <nav>
+        <a href="{{ url_for('audit') }}" class="{{ 'active' if request.endpoint == 'audit' }}">Audit &amp; Prune</a>
+        <a href="{{ url_for('generate') }}" class="{{ 'active' if request.endpoint == 'generate' }}">Generate Blog</a>
+        <a href="{{ url_for('posts') }}" class="{{ 'active' if request.endpoint in ['posts', 'post_detail'] }}">Posts</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ 'error' if category == 'error' else ('info' if category == 'info' else '') }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>

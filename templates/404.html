@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Not Found — Content Desk{% endblock %}
+{% block content %}
+<p class="eyebrow">404</p>
+<h3>That page isn't on the desk</h3>
+<p class="subhead">The page you're looking for doesn't exist. <a href="{{ url_for('audit') }}">Back to Audit &amp; Prune</a>.</p>
+{% endblock %}

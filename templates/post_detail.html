@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ post.title }} — Content Desk{% endblock %}
+{% block content %}
+<p class="eyebrow">Draft</p>
+<h3>{{ post.title }}</h3>
+<p class="subhead">{{ post.meta_description }}</p>
+
+<div class="summary-bar">
+  <span class="stamp {{ 'stamp-good' if post.seo_score >= 80 else ('stamp-warn' if post.seo_score >= 50 else 'stamp-poor') }}">{{ post.seo_score }}</span>
+  <span class="stat">{{ post.word_count }} words</span>
+  <span class="stat">Status: {{ post.status }}</span>
+</div>
+
+{% if post.seo_notes %}
+<div class="flash info">
+  <strong>SEO notes:</strong>
+  <ul style="margin:0.4rem 0 0;">{% for n in post.seo_notes %}<li>{{ n }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if post.published_url %}
+  <div class="flash">Published at <a href="{{ post.published_url }}" target="_blank">{{ post.published_url }}</a></div>
+{% endif %}
+
+{% if post.social_results %}
+  <div class="flash info">Social posting: {{ post.social_results }}</div>
+{% endif %}
+
+<pre class="md-preview">{{ post.content_markdown }}</pre>
+
+<h4 style="margin-top:2.5rem;">Publish</h4>
+<form method="post" action="{{ url_for('publish', post_id=post.id) }}" class="card">
+  <div class="field-row">
+    <div class="field">
+      <label for="target">Publish to</label>
+      <select id="target" name="target" onchange="document.getElementById('wp-fields').style.display = this.value==='wordpress' ? 'flex' : 'none'">
+        <option value="local">Local file (HTML/Markdown)</option>
+        <option value="wordpress">WordPress</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="wp-fields" class="field-row" style="display:none;">
+    <div class="field"><label>Site URL</label><input type="text" name="wp_url" placeholder="https://yoursite.com"></div>
+    <div class="field"><label>Username</label><input type="text" name="wp_user" placeholder="WP username"></div>
+    <div class="field"><label>Application password</label><input type="password" name="wp_pass" placeholder="Application password"></div>
+  </div>
+
+  <details style="margin: 1rem 0;">
+    <summary style="cursor:pointer; font-family:var(--font-mono); font-size:0.8rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-70);">Auto-post to social media (optional)</summary>
+    <div class="field-row" style="margin-top:1rem;">
+      <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.88rem;"><input type="checkbox" name="x_enabled" style="width:auto;"> Post to X</label>
+    </div>
+    <div class="field-row">
+      <div class="field"><input type="password" name="x_api_key" placeholder="API Key"></div>
+      <div class="field"><input type="password" name="x_api_secret" placeholder="API Secret"></div>
+      <div class="field"><input type="password" name="x_access_token" placeholder="Access Token"></div>
+      <div class="field"><input type="password" name="x_access_token_secret" placeholder="Access Token Secret"></div>
+    </div>
+
+    <div class="field-row">
+      <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.88rem;"><input type="checkbox" name="linkedin_enabled" style="width:auto;"> Post to LinkedIn</label>
+    </div>
+    <div class="field-row">
+      <div class="field"><input type="password" name="linkedin_token" placeholder="Access Token"></div>
+      <div class="field"><input type="text" name="linkedin_org" placeholder="Organization URN (optional)"></div>
+    </div>
+
+    <div class="field-row">
+      <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.88rem;"><input type="checkbox" name="fb_enabled" style="width:auto;"> Post to Facebook Page</label>
+    </div>
+    <div class="field-row">
+      <div class="field"><input type="text" name="fb_page_id" placeholder="Page ID"></div>
+      <div class="field"><input type="password" name="fb_token" placeholder="Page Access Token"></div>
+    </div>
+  </details>
+
+  <button class="btn btn-accent" type="submit">Publish</button>
+</form>
+{% endblock %}

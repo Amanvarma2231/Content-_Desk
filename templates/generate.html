@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Generate Blog — Content Desk{% endblock %}
+{% block content %}
+<p class="eyebrow">Draft with AI</p>
+<h3>Write an SEO-ready post</h3>
+<p class="subhead">Uses a Hugging Face hosted model. Get a free token at
+  <a href="https://huggingface.co/settings/tokens" target="_blank">huggingface.co/settings/tokens</a>.</p>
+
+<form method="post" class="card">
+  <div class="field-row">
+    <div class="field">
+      <label for="hf_token">Hugging Face token</label>
+      <input type="password" id="hf_token" name="hf_token" placeholder="hf_..." required>
+    </div>
+    <div class="field">
+      <label for="model_name">Model</label>
+      <input type="text" id="model_name" name="model_name" value="google/gemma-2-9b-it">
+    </div>
+  </div>
+
+  <div class="field-row">
+    <div class="field" style="flex:3;">
+      <label for="topic">Topic</label>
+      <input type="text" id="topic" name="topic" placeholder="e.g. Beginner's guide to on-page SEO" required>
+    </div>
+    <div class="field">
+      <label for="length">Target length (words)</label>
+      <input type="number" id="length" name="length" value="800" min="200" max="2000">
+    </div>
+  </div>
+
+  <div class="field-row">
+    <div class="field" style="flex:2;">
+      <label for="keywords">Target keywords (comma separated)</label>
+      <input type="text" id="keywords" name="keywords" placeholder="seo, on-page seo, keyword research">
+    </div>
+    <div class="field">
+      <label for="tone">Tone</label>
+      <select id="tone" name="tone">
+        <option value="informative">Informative</option>
+        <option value="conversational">Conversational</option>
+        <option value="professional">Professional</option>
+        <option value="playful">Playful</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="btn btn-accent" type="submit">Generate Draft</button>
+</form>
+{% endblock %}

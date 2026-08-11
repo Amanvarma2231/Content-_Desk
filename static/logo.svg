@@ -1,0 +1,14 @@
+<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Content Desk logo">
+  <rect x="4" y="4" width="112" height="112" rx="20" fill="#0F1C2E"/>
+  <rect x="4" y="4" width="112" height="112" rx="20" fill="none" stroke="#D9A441" stroke-width="2"/>
+  <!-- open ledger / page -->
+  <path d="M28 40 L60 32 L92 40 L92 86 L60 78 L28 86 Z" fill="none" stroke="#F5F1E8" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="60" y1="32" x2="60" y2="78" stroke="#F5F1E8" stroke-width="2.5"/>
+  <!-- text lines, left page -->
+  <line x1="34" y1="48" x2="54" y2="45" stroke="#F5F1E8" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+  <line x1="34" y1="56" x2="54" y2="53" stroke="#F5F1E8" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+  <line x1="34" y1="64" x2="54" y2="61" stroke="#F5F1E8" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+  <!-- upward trend line, right page (SEO growth) -->
+  <polyline points="66,68 74,58 82,62 90,46" fill="none" stroke="#D9A441" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="90" cy="46" r="3.2" fill="#D9A441"/>
+</svg>

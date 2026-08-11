@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Audit & Prune — Content Desk{% endblock %}
+{% block content %}
+<p class="eyebrow">Content Pruning · SEO Audit</p>
+<h3>What's working on your site — and what isn't</h3>
+<p class="subhead">Crawl a website and get a page-by-page verdict: Keep, Refresh, Consolidate, or Remove — with the reasoning behind each call.</p>
+
+<form method="post" class="card">
+  <div class="field-row">
+    <div class="field" style="flex:3;">
+      <label for="root_url">Website URL</label>
+      <input type="url" id="root_url" name="root_url" placeholder="https://example.com" value="{{ root_url }}" required>
+    </div>
+    <div class="field" style="flex:1;">
+      <label for="max_pages">Max pages</label>
+      <input type="number" id="max_pages" name="max_pages" value="15" min="1" max="60">
+    </div>
+    <div class="field" style="flex:0 0 auto;">
+      <button class="btn btn-accent" type="submit">Run Audit</button>
+    </div>
+  </div>
+</form>
+
+{% if results %}
+<div class="summary-bar">
+  <span class="tag tag-KEEP">Keep {{ counts.KEEP }}</span>
+  <span class="tag tag-REFRESH">Refresh {{ counts.REFRESH }}</span>
+  <span class="tag tag-CONSOLIDATE">Consolidate {{ counts.CONSOLIDATE }}</span>
+  <span class="tag tag-REMOVE">Remove {{ counts.REMOVE }}</span>
+</div>
+
+<table class="proof">
+  <thead><tr><th>Page</th><th>Words</th><th>SEO</th><th>Verdict</th><th>Confidence</th><th>Reasoning</th></tr></thead>
+  <tbody>
+  {% for r in results %}
+    <tr>
+      <td><a href="{{ r.url }}" target="_blank">{{ r.title[:38] or r.url[:38] }}</a><br><small style="color:var(--ink-40)">{{ r.url[:55] }}</small></td>
+      <td>{{ r.word_count }}</td>
+      <td>
+        <span class="stamp {{ 'stamp-good' if r.seo_score >= 80 else ('stamp-warn' if r.seo_score >= 50 else 'stamp-poor') }}">{{ r.seo_score }}</span>
+      </td>
+      <td><span class="tag tag-{{ r.action }}">{{ r.action }}</span></td>
+      <td>{{ r.confidence }}%</td>
+      <td style="font-size:0.85rem; color:var(--ink-70);">{{ r.reasoning }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif root_url == "" %}
+<div class="empty-state">No audit run yet — enter a website above and click "Run Audit."</div>
+{% endif %}
+{% endblock %}

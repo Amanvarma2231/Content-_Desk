@@ -1,0 +1,292 @@
+/* ============================================================
+   Content Desk — design tokens
+   Theme: editorial desk / proof-sheet. Newspaper-adjacent but
+   built around a stamp-and-proof-mark vocabulary rather than
+   broadsheet columns.
+   ============================================================ */
+
+:root {
+  --ink: #14213D;
+  --ink-70: rgba(20, 33, 61, 0.7);
+  --ink-40: rgba(20, 33, 61, 0.4);
+  --paper: #FBF9F4;
+  --paper-dim: #F1EDE2;
+  --teal: #2E6F63;
+  --teal-dark: #1F4D44;
+  --red: #B23A2E;
+  --amber: #D9A441;
+  --line: #DCD5C4;
+
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  margin: 0;
+  line-height: 1.55;
+}
+
+a { color: var(--teal-dark); }
+a:hover { color: var(--teal); }
+
+/* ---------- masthead ---------- */
+
+.masthead {
+  background: var(--ink);
+  color: var(--paper);
+  border-bottom: 4px double var(--teal);
+}
+
+.masthead .wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0.9rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  color: var(--paper);
+}
+
+.brand img { height: 36px; width: 36px; }
+
+.brand-text {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.35rem;
+  letter-spacing: 0.01em;
+}
+
+.brand-text small {
+  display: block;
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-top: 1px;
+}
+
+.masthead nav {
+  display: flex;
+  gap: 1.4rem;
+}
+
+.masthead nav a {
+  color: var(--paper);
+  text-decoration: none;
+  font-size: 0.92rem;
+  border-bottom: 2px solid transparent;
+  padding-bottom: 2px;
+  transition: border-color 0.15s ease;
+}
+
+.masthead nav a:hover,
+.masthead nav a.active {
+  border-bottom-color: var(--amber);
+}
+
+/* ---------- layout ---------- */
+
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--teal-dark);
+  margin: 0 0 0.35rem;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  color: var(--ink);
+  margin-top: 0;
+}
+
+h3 { font-size: 1.6rem; }
+
+.subhead {
+  color: var(--ink-70);
+  max-width: 60ch;
+  margin-top: -0.4rem;
+}
+
+/* ---------- flash messages ---------- */
+
+.flash {
+  border-left: 4px solid var(--teal);
+  background: #fff;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.92rem;
+}
+.flash.error { border-color: var(--red); }
+.flash.info { border-color: var(--amber); }
+
+/* ---------- cards / forms ---------- */
+
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1.5rem;
+}
+
+.field-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1rem; }
+.field { flex: 1; min-width: 160px; }
+.field label {
+  display: block;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-70);
+  margin-bottom: 0.3rem;
+}
+
+input[type=text], input[type=url], input[type=number], input[type=password], select, textarea {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 0.94rem;
+  background: var(--paper);
+}
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+
+.btn {
+  display: inline-block;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.6rem 1.3rem;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn-primary { background: var(--ink); color: var(--paper); }
+.btn-primary:hover { background: var(--teal-dark); color: var(--paper); }
+.btn-accent { background: var(--teal); color: #fff; }
+.btn-accent:hover { background: var(--teal-dark); }
+.btn-outline { background: transparent; border-color: var(--ink); color: var(--ink); }
+
+/* ---------- score stamp — the signature element ---------- */
+
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.82rem;
+  transform: rotate(-6deg);
+  flex-shrink: 0;
+}
+.stamp-good { color: var(--teal-dark); }
+.stamp-warn { color: var(--amber); }
+.stamp-poor { color: var(--red); }
+
+/* ---------- proof table ---------- */
+
+table.proof {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 0.88rem;
+}
+table.proof th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-70);
+  border-bottom: 2px solid var(--ink);
+  padding: 0.6rem 0.6rem;
+}
+table.proof td {
+  padding: 0.65rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+table.proof tr:hover td { background: var(--paper-dim); }
+
+/* ---------- action tags ---------- */
+
+.tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.55rem;
+  border-radius: 2px;
+  color: #fff;
+}
+.tag-KEEP { background: var(--teal); }
+.tag-REFRESH { background: var(--amber); color: var(--ink); }
+.tag-CONSOLIDATE { background: #5C4A8A; }
+.tag-REMOVE { background: var(--red); }
+
+/* ---------- misc ---------- */
+
+.summary-bar {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 1.25rem 0;
+}
+.summary-bar .stat {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--ink-70);
+}
+
+pre.md-preview {
+  white-space: pre-wrap;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--teal);
+  padding: 1.25rem;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  border-radius: 3px;
+}
+
+.empty-state {
+  border: 1px dashed var(--line);
+  padding: 2.5rem;
+  text-align: center;
+  color: var(--ink-70);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}

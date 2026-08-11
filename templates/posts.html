@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Posts — Content Desk{% endblock %}
+{% block content %}
+<p class="eyebrow">Post Ledger</p>
+<h3>Everything drafted so far</h3>
+
+{% if not posts %}
+  <div class="empty-state">Nothing here yet — go to <a href="{{ url_for('generate') }}">Generate Blog</a> to write your first draft.</div>
+{% else %}
+<table class="proof">
+  <thead><tr><th>Title</th><th>Words</th><th>SEO</th><th>Status</th><th>Published</th><th></th></tr></thead>
+  <tbody>
+  {% for p in posts %}
+    <tr>
+      <td>{{ p.title }}</td>
+      <td>{{ p.word_count }}</td>
+      <td><span class="stamp {{ 'stamp-good' if p.seo_score >= 80 else ('stamp-warn' if p.seo_score >= 50 else 'stamp-poor') }}" style="width:36px;height:36px;font-size:0.72rem;">{{ p.seo_score }}</span></td>
+      <td><span class="tag {{ 'tag-KEEP' if p.status == 'published' else 'tag-REFRESH' }}">{{ p.status }}</span></td>
+      <td>{% if p.published_url %}<a href="{{ p.published_url }}" target="_blank">link</a>{% else %}—{% endif %}</td>
+      <td><a class="btn btn-outline" style="padding:0.35rem 0.9rem; font-size:0.82rem;" href="{{ url_for('post_detail', post_id=p.id) }}">View</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,25 @@
+<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Content Desk logo">
+  <defs>
+    <style>
+      .ink { fill: #14213D; }
+      .paper { fill: #FBF9F4; }
+      .teal { fill: #2E6F63; }
+    </style>
+  </defs>
+
+  <!-- outer stamp ring -->
+  <circle cx="60" cy="60" r="56" fill="none" stroke="#14213D" stroke-width="3"/>
+  <circle cx="60" cy="60" r="48" fill="none" stroke="#14213D" stroke-width="1.5" stroke-dasharray="2 4"/>
+
+  <!-- paper disc -->
+  <circle cx="60" cy="60" r="44" class="paper"/>
+
+  <!-- "CD" monogram, editorial serif feel -->
+  <text x="60" y="72" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="40" font-weight="700" class="ink">CD</text>
+
+  <!-- pen-nib crossing through, the signature element -->
+  <g transform="translate(60,60) rotate(-28)">
+    <path d="M -46 0 L 40 0 L 50 -6 L 50 6 Z" class="teal" opacity="0.92"/>
+    <circle cx="46" cy="0" r="3" class="ink"/>
+  </g>
+</svg>
