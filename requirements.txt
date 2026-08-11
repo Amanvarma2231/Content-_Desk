@@ -4,3 +4,4 @@ beautifulsoup4==4.12.3
 huggingface_hub==0.26.2
 markdown2==2.5.1
 python-dotenv==1.0.1
+gunicorn==23.0.0

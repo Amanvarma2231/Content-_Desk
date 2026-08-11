@@ -142,6 +142,62 @@ SQLite layer. These also run automatically on every push via GitHub Actions
 Nothing is auto-posted unless you explicitly enable that platform and fill in
 its credentials — everything defaults to off.
 
+## Deployment
+
+Content Desk is a Flask app, so it deploys anywhere Python/WSGI apps run.
+`wsgi.py`, `Procfile`, `render.yaml`, and `runtime.txt` are already set up —
+pick whichever platform you prefer:
+
+### Render.com (recommended — free tier, easiest)
+
+1. Push this repo to GitHub (already done if you're reading this there).
+2. Go to [render.com](https://render.com) → **New** → **Blueprint** → connect this repo.
+   Render reads `render.yaml` automatically and configures everything.
+3. In the Render dashboard, add your secrets under **Environment**:
+   `HF_TOKEN`, and optionally `WP_URL` / `WP_USER` / `WP_PASS`.
+4. Deploy. You'll get a live URL like `https://content-desk.onrender.com`.
+
+*(No Blueprint support on your plan? Manually: New → Web Service → connect
+repo → Build command `pip install -r requirements.txt` → Start command
+`gunicorn wsgi:app`.)*
+
+### Railway.app
+
+1. [railway.app](https://railway.app) → **New Project** → **Deploy from GitHub repo**.
+2. Railway auto-detects `Procfile` and `requirements.txt` — no config needed.
+3. Add environment variables (`HF_TOKEN`, etc.) under **Variables**.
+4. Generate a public domain under **Settings → Networking**.
+
+### PythonAnywhere (good for a permanently-free option)
+
+1. Upload/clone the repo in a PythonAnywhere Bash console.
+2. **Web** tab → **Add a new web app** → **Flask** → point it at `flask_app.py`
+   (or set the WSGI file to import `app` from `wsgi.py`).
+3. Set environment variables in the **Web** tab's WSGI config file.
+4. Reload the app — live at `https://<your-username>.pythonanywhere.com`.
+
+### Quick temporary link (to show someone right now, no deployment needed)
+
+```bash
+python flask_app.py            # runs locally on port 5000
+ngrok http 5000                 # in a second terminal — free public link, ~2 hours
+```
+
+### Environment variables any platform needs
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `FLASK_SECRET_KEY` | Recommended | Session/flash-message signing — set to any random string |
+| `FLASK_DEBUG` | No (defaults to `true`) | Set to `false` in production — disables the debugger/reloader |
+| `PORT` | Usually set automatically by the platform | Which port the app listens on |
+| `HF_TOKEN` | Only if using Generate Blog | Hugging Face token |
+| `WP_URL` / `WP_USER` / `WP_PASS` | Only if publishing to WordPress | WordPress site + Application Password |
+
+Note: the SQLite database (`content_desk.db`) lives on the container's local
+disk. On platforms with ephemeral storage (most free tiers), it resets on
+redeploy — fine for a demo, but swap in a hosted Postgres/MySQL database if
+you need it to persist long-term.
+
 ## Design
 
 The UI follows an "editorial desk" concept — SEO scores render as circular
