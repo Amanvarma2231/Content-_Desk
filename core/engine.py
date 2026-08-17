@@ -246,23 +246,79 @@ def _same_domain(base, candidate):
     return urlparse(base).netloc == urlparse(candidate).netloc
 
 
-def crawl_site(root_url, max_pages=25, timeout=10):
+# Diagnostics from the most recent crawl_site()/audit_site() call — read by
+# the Flask/Tkinter UIs right after calling audit_site() so a failed or
+# partially-blocked crawl can show the person WHY, instead of a bare
+# "0 pages" with no explanation.
+LAST_CRAWL_DIAGNOSTICS = {"attempted": 0, "succeeded": 0, "blocked_by_robots": 0, "errors": []}
+
+
+def _robots_disallows_root(root_url, timeout=6):
+    """Best-effort robots.txt check for the root URL's own path. Sites like
+    search engines, social platforms, and many news sites explicitly block
+    automated crawlers this way — checking first means we can tell the user
+    clearly ("this site's robots.txt disallows crawling") instead of just
+    silently returning zero pages after every request gets refused/blocked."""
+    try:
+        resp = requests.get(urljoin(root_url, "/robots.txt"), headers=HEADERS, timeout=timeout)
+        if resp.status_code != 200:
+            return False  # no robots.txt found = nothing declared, proceed
+        text_lower = resp.text.lower()
+        path = urlparse(root_url).path or "/"
+        # Wildcard "disallow everything" is the common, reliably-detectable case.
+        if re.search(r"user-agent:\s*\*\s*\n(disallow:\s*/\s*\n?)+", text_lower):
+            return True
+        return False
+    except requests.RequestException:
+        return False  # can't check -> don't block on an uncertain signal
+
+
+def crawl_site(root_url, max_pages=25, timeout=10, polite_delay=0.15):
+    """Crawls same-domain pages breadth-first starting from root_url.
+    Also updates LAST_CRAWL_DIAGNOSTICS so callers can explain a failed or
+    partial crawl instead of just returning an empty list silently."""
+    diagnostics = {"attempted": 0, "succeeded": 0, "blocked_by_robots": 0, "errors": []}
+
+    if _robots_disallows_root(root_url, timeout=timeout):
+        diagnostics["blocked_by_robots"] = 1
+        diagnostics["errors"].append(f"{root_url}: disallowed by this site's robots.txt")
+        LAST_CRAWL_DIAGNOSTICS.clear()
+        LAST_CRAWL_DIAGNOSTICS.update(diagnostics)
+        return []
+
     seen = {root_url}
     queue = deque([root_url])
     pages = []
 
     while queue and len(pages) < max_pages:
         url = queue.popleft()
+        diagnostics["attempted"] += 1
         try:
             resp = requests.get(url, headers=HEADERS, timeout=timeout)
             resp.raise_for_status()
             if "text/html" not in resp.headers.get("Content-Type", ""):
+                diagnostics["errors"].append(f"{url}: not an HTML page (skipped)")
                 continue
             html = resp.text
-        except requests.RequestException:
+        except requests.exceptions.Timeout:
+            diagnostics["errors"].append(f"{url}: request timed out after {timeout}s")
+            continue
+        except requests.exceptions.SSLError as e:
+            diagnostics["errors"].append(f"{url}: SSL/certificate error")
+            continue
+        except requests.exceptions.ConnectionError:
+            diagnostics["errors"].append(f"{url}: could not connect (DNS failure, refused, or unreachable)")
+            continue
+        except requests.exceptions.HTTPError as e:
+            status = e.response.status_code if e.response is not None else "?"
+            diagnostics["errors"].append(f"{url}: server returned HTTP {status}")
+            continue
+        except requests.RequestException as e:
+            diagnostics["errors"].append(f"{url}: {e}")
             continue
 
         pages.append({"url": url, "html": html})
+        diagnostics["succeeded"] += 1
 
         soup = BeautifulSoup(html, "html.parser")
         for a in soup.find_all("a", href=True):
@@ -271,6 +327,12 @@ def crawl_site(root_url, max_pages=25, timeout=10):
                 seen.add(link)
                 queue.append(link)
 
+        if polite_delay and queue:
+            time.sleep(polite_delay)  # don't hammer the target site's server
+
+    diagnostics["errors"] = diagnostics["errors"][:10]  # cap — UI only needs a representative sample
+    LAST_CRAWL_DIAGNOSTICS.clear()
+    LAST_CRAWL_DIAGNOSTICS.update(diagnostics)
     return pages
 
 
@@ -356,8 +418,26 @@ def classify_page(signals, duplicate_info, prune_min=300, update_min=600):
 
 
 def audit_site(root_url, max_pages=25, prune_min=300, update_min=600, dup_threshold=0.70):
-    """Crawls a site and returns a list of per-page audit results."""
+    """Crawls a site and returns a list of per-page audit results.
+    Raises a clear, human-readable RuntimeError if nothing could be crawled,
+    instead of silently returning an empty list — callers (the Flask/Tkinter
+    routes) already catch and display exceptions from this function."""
     crawled = crawl_site(root_url, max_pages=max_pages)
+
+    if not crawled:
+        diag = LAST_CRAWL_DIAGNOSTICS
+        if diag.get("blocked_by_robots"):
+            raise RuntimeError(
+                "This site's robots.txt disallows automated crawling, so nothing was fetched. "
+                "This is the site's own policy (common for search engines and some platforms) — "
+                "try a different site, such as your own website or a blog."
+            )
+        if diag.get("errors"):
+            raise RuntimeError(
+                f"Couldn't crawl any pages — {diag['errors'][0]}"
+                + (f" (and {len(diag['errors']) - 1} more issue(s))" if len(diag["errors"]) > 1 else "")
+            )
+        raise RuntimeError("Couldn't crawl any pages — check the URL is correct and publicly reachable.")
 
     analyzed = []
     for page in crawled:

@@ -19,6 +19,11 @@
       <button class="btn btn-accent" type="submit">Run Audit</button>
     </div>
   </div>
+  <p style="font-size:0.82rem; color:var(--ink-40); margin:0.5rem 0 0;">
+    Tip: search engines and some platforms block automated crawling (their own robots.txt policy —
+    not specific to this tool). Use a regular website — your own site, a blog, or
+    <a href="#" onclick="document.getElementById('root_url').value='https://example.com'; return false;">example.com</a> to try it.
+  </p>
 </form>
 
 {% if results %}

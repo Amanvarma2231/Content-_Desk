@@ -198,6 +198,38 @@ disk. On platforms with ephemeral storage (most free tiers), it resets on
 redeploy — fine for a demo, but swap in a hosted Postgres/MySQL database if
 you need it to persist long-term.
 
+## Troubleshooting
+
+**"Audited 0 pages" / crawl seems to do nothing**
+The tool now explains why instead of failing silently. Common causes:
+- The target site's `robots.txt` disallows automated crawling — this is the
+  site's own policy, not a bug (search engines and some platforms do this
+  deliberately). Try a regular website instead, e.g. `https://example.com`.
+- The URL is unreachable (typo, DNS failure, or the site is down) — the
+  error message will say so specifically (timeout, connection error, HTTP
+  status code, etc).
+
+**"Internal Server Error" on a hosted deployment**
+Check the platform's log viewer (e.g. Render's **Logs** tab) — every
+unhandled error is logged there with a full traceback as of this version.
+Two things that commonly cause this on a fresh deploy, both already handled:
+- The app directory isn't writable → the SQLite database automatically
+  falls back to the system temp directory.
+- The `posts/` folder wasn't created yet under a WSGI server like gunicorn →
+  now created at import time regardless of how the app is started.
+
+**Blog generation fails**
+Almost always a Hugging Face issue, not this app: an invalid/expired token,
+the model's license not yet accepted on its Hugging Face page, or the
+account's free inference credits being used up. The error message returned
+by `generate_blog_post()` is Hugging Face's own error, passed through as-is.
+
+**WordPress publish fails with 401/403**
+You're using your normal login password instead of a WordPress
+**Application Password** (Users → Profile → Application Passwords → create
+one specifically for this). The regular login password will not work
+against the REST API.
+
 ## Design
 
 The UI follows an "editorial desk" concept — SEO scores render as circular

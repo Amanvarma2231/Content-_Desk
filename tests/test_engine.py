@@ -160,5 +160,64 @@ class TestExtractJson(unittest.TestCase):
             engine._extract_json("this is not json at all")
 
 
+class TestCrawlDiagnostics(unittest.TestCase):
+    """Covers the fix for the real bug reported by the employer: a blocked
+    or unreachable site used to silently return 0 pages with no explanation.
+    These tests patch requests.get so no real network call is made."""
+
+    def setUp(self):
+        self._real_get = engine.requests.get
+
+    def tearDown(self):
+        engine.requests.get = self._real_get
+
+    def test_robots_disallow_raises_clear_error(self):
+        def fake_get(url, headers=None, timeout=None):
+            class R:
+                status_code = 200
+                text = "User-agent: *\nDisallow: /\n"
+                headers = {"Content-Type": "text/plain"}
+                def raise_for_status(self): pass
+            return R()
+        engine.requests.get = fake_get
+
+        with self.assertRaises(RuntimeError) as ctx:
+            engine.audit_site("https://fake-blocked-site.test/")
+        self.assertIn("robots.txt", str(ctx.exception))
+
+    def test_unreachable_site_raises_clear_error(self):
+        def fake_get(url, headers=None, timeout=None):
+            import requests
+            raise requests.exceptions.ConnectionError("simulated DNS failure")
+        engine.requests.get = fake_get
+
+        with self.assertRaises(RuntimeError) as ctx:
+            engine.audit_site("https://fake-unreachable-site.test/")
+        self.assertIn("crawl", str(ctx.exception).lower())
+
+    def test_successful_crawl_populates_diagnostics(self):
+        call_count = {"n": 0}
+
+        def fake_get(url, headers=None, timeout=None):
+            call_count["n"] += 1
+            class R:
+                status_code = 200
+                headers = {"Content-Type": "text/html"}
+                def raise_for_status(self): pass
+            r = R()
+            if url.endswith("/robots.txt"):
+                r.status_code = 404
+                r.text = ""
+            else:
+                r.text = "<html><head><title>T</title></head><body>hello world</body></html>"
+            return r
+        engine.requests.get = fake_get
+
+        pages = engine.crawl_site("https://fake-ok-site.test/", max_pages=3, polite_delay=0)
+        self.assertEqual(len(pages), 1)
+        self.assertEqual(engine.LAST_CRAWL_DIAGNOSTICS["succeeded"], 1)
+        self.assertEqual(engine.LAST_CRAWL_DIAGNOSTICS["errors"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
