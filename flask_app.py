@@ -12,6 +12,7 @@ Tabs:
 """
 
 import os
+import logging
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, flash
 
@@ -25,6 +26,19 @@ from core import engine
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-secret-change-me")
+
+# Make sure exceptions actually show up in the hosting platform's log
+# viewer (e.g. Render's Logs tab) — gunicorn's default handler is quiet
+# about anything below WARNING otherwise.
+if not app.debug:
+    logging.basicConfig(level=logging.INFO)
+    app.logger.setLevel(logging.INFO)
+
+# Runs regardless of HOW the app is started (python flask_app.py locally,
+# or gunicorn wsgi:app in production) — the __main__ block below only
+# fires for the former, so anything the app needs at import time has to
+# live here instead.
+os.makedirs("posts", exist_ok=True)
 
 # Load any posts from a previous session (SQLite-backed) so the ledger
 # doesn't start empty every time the server restarts.
@@ -110,8 +124,18 @@ def generate():
             "published_url": "",
             "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         }
-        engine.save_new_post(post)
-        flash(f"Draft ready — SEO score {score}/100.", "success")
+        try:
+            engine.save_new_post(post)
+        except Exception as e:
+            # Content was generated fine — a persistence hiccup shouldn't
+            # throw the whole draft away. Keep it in memory and warn instead
+            # of crashing the request.
+            post["id"] = engine.get_next_post_id()
+            engine.POSTS.append(post)
+            app.logger.exception("Failed to persist new post to the database")
+            flash(f"Draft ready, but it couldn't be saved permanently: {e}", "info")
+        else:
+            flash(f"Draft ready — SEO score {score}/100.", "success")
         return redirect(url_for("post_detail", post_id=post["id"]))
 
     return render_template("generate.html", hf_token_default=os.environ.get("HF_TOKEN", ""))
@@ -153,7 +177,10 @@ def publish(post_id):
 
     post["status"] = "published"
     post["published_url"] = published_url
-    engine.save_post_update(post)
+    try:
+        engine.save_post_update(post)
+    except Exception:
+        app.logger.exception("Failed to persist publish status to the database")
     flash(f"Published: {published_url}", "success")
 
     # optional: auto-post to social right after publishing
@@ -178,10 +205,14 @@ def publish(post_id):
     }
     if any(c.get("enabled") for c in social_config.values()):
         caption = f"{post['title']} — {post['meta_description']}"
-        social_results = engine.autopost_to_social(caption, published_url, social_config)
-        post["social_results"] = social_results
-        engine.save_post_update(post)
-        flash(f"Social posting results: {social_results}", "info")
+        try:
+            social_results = engine.autopost_to_social(caption, published_url, social_config)
+            post["social_results"] = social_results
+            engine.save_post_update(post)
+            flash(f"Social posting results: {social_results}", "info")
+        except Exception as e:
+            app.logger.exception("Social auto-posting failed")
+            flash(f"Published, but social posting failed: {e}", "error")
 
     return redirect(url_for("post_detail", post_id=post_id))
 
@@ -215,6 +246,14 @@ def export_audit_csv():
 @app.errorhandler(404)
 def not_found(e):
     return render_template("404.html"), 404
+
+
+@app.errorhandler(500)
+def server_error(e):
+    # Logs the real traceback to stdout/stderr — visible in Render's
+    # Logs tab — instead of only showing the generic error page.
+    app.logger.exception("Unhandled server error")
+    return render_template("500.html"), 500
 
 
 @app.route("/api/status")

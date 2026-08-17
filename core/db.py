@@ -11,7 +11,29 @@ import os
 import json
 from contextlib import contextmanager
 
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "content_desk.db")
+DB_PATH = os.environ.get(
+    "DB_PATH",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "content_desk.db"),
+)
+
+
+def _ensure_writable_db_path():
+    """Falls back to a temp-dir database if the default location isn't
+    writable (some hosting environments lock down the app directory).
+    Without this, a single permission issue crashes every request that
+    touches the database instead of just degrading gracefully."""
+    global DB_PATH
+    try:
+        test_path = DB_PATH + ".writetest"
+        with open(test_path, "w") as f:
+            f.write("ok")
+        os.remove(test_path)
+    except OSError:
+        import tempfile
+        DB_PATH = os.path.join(tempfile.gettempdir(), "content_desk.db")
+
+
+_ensure_writable_db_path()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS posts (

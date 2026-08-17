@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong — Content Desk{% endblock %}
+{% block content %}
+<p class="eyebrow">500</p>
+<h3>Something went wrong on our end</h3>
+<p class="subhead">
+  That wasn't your fault — an unexpected error happened while processing the
+  request. It's been logged. Try again, or go back to
+  <a href="{{ url_for('audit') }}">Audit &amp; Prune</a>.
+</p>
+{% endblock %}
