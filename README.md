@@ -244,6 +244,7 @@ MIT — see [LICENSE](LICENSE).
 ## Contact
 
 **Aman Varma**
+
 Python Developer · Software Engineer
 
 - GitHub: [github.com/Amanvarma2231](https://github.com/Amanvarma2231)
