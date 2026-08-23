@@ -47,7 +47,17 @@
       </td>
       <td><span class="tag tag-{{ r.action }}">{{ r.action }}</span></td>
       <td>{{ r.confidence }}%</td>
-      <td style="font-size:0.85rem; color:var(--ink-70);">{{ r.reasoning }}</td>
+      <td style="font-size:0.85rem; color:var(--ink-70);">
+        {{ r.reasoning }}
+        {% if r.seo_notes %}
+        <details style="margin-top:0.35rem;">
+          <summary style="cursor:pointer; font-family:var(--font-mono); font-size:0.7rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--red);">{{ r.seo_notes|length }} specific issue(s)</summary>
+          <ul style="margin:0.4rem 0 0; padding-left:1.1rem;">
+            {% for note in r.seo_notes %}<li>{{ note }}</li>{% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </td>
     </tr>
   {% endfor %}
   </tbody>

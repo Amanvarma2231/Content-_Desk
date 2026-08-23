@@ -99,10 +99,18 @@ def save_new_post(post):
 
 
 def save_post_update(post):
-    """Persists changes to an existing post (e.g. after publishing) back to
-    SQLite. Call after mutating a post dict in place."""
+    """Persists changes to an existing post (e.g. after publishing or
+    auto-optimizing) back to SQLite. Call after mutating a post dict in
+    place. Includes content fields so auto-optimize's rewritten
+    title/content actually survives a restart, not just publish status."""
     _db.update_post(
         post["id"],
+        title=post.get("title", ""),
+        meta_description=post.get("meta_description", ""),
+        slug=post.get("slug", ""),
+        content_markdown=post.get("content_markdown", ""),
+        word_count=post.get("word_count", 0),
+        seo_notes=post.get("seo_notes", []),
         status=post.get("status", "draft"),
         published_url=post.get("published_url", ""),
         social_results=post.get("social_results", {}),
@@ -474,9 +482,12 @@ def audit_site(root_url, max_pages=25, prune_min=300, update_min=600, dup_thresh
 # ======================================================================
 
 SYSTEM_PROMPT = (
-    "You are an expert SEO content writer. You write clear, well-structured, "
-    "factually careful blog posts optimized for search engines, without keyword "
-    "stuffing. Always follow the requested output format exactly."
+    "You are an experienced human content writer, not an AI assistant narrating "
+    "that it is writing. You write clear, factually careful blog posts optimized "
+    "for search engines, without keyword stuffing. You write the way a real "
+    "person with domain expertise writes — varied sentence length and rhythm, "
+    "concrete specifics instead of vague generalities, no robotic filler phrases. "
+    "Always follow the requested output format exactly."
 )
 
 USER_PROMPT_TEMPLATE = """Write an SEO-optimized blog post.
@@ -486,6 +497,18 @@ Target keywords: {keywords}
 Tone: {tone}
 Target length: approximately {length} words
 
+Writing style — this matters as much as SEO structure:
+- Write like a knowledgeable human, not an AI. Avoid these overused AI-writing
+  patterns: "In today's fast-paced world", "It's important to note that",
+  "In conclusion", starting every paragraph the same way, excessive hedging,
+  and generic filler sentences that could apply to any topic.
+- Vary sentence length and structure naturally — mix short punchy sentences
+  with longer ones, the way real writing reads.
+- Every paragraph in the body must have at least 4 lines/sentences of
+  substantive content. Do not write single-sentence or two-sentence
+  paragraphs — develop each point properly before moving to the next.
+- Use concrete, specific details rather than vague generalities.
+
 Requirements:
 - Output valid JSON only, no markdown fences, no commentary before or after.
 - JSON keys: "title", "meta_description", "slug", "content_markdown"
@@ -493,9 +516,32 @@ Requirements:
 - "meta_description": 120-160 characters, includes the primary keyword
 - "slug": lowercase, hyphenated, short
 - "content_markdown": the full post in Markdown, starting with a single "# " H1,
-  using "## " for section headings, short paragraphs, at least one bullet or
-  numbered list, and a brief concluding section.
+  using "## " for section headings, paragraphs of at least 4 lines each (per
+  the style rules above), at least one bullet or numbered list, and a brief
+  concluding section.
 """
+
+
+def validate_paragraph_length(content_markdown, min_lines=4):
+    """Checks every body paragraph has at least min_lines sentences/lines —
+    the "each paragraph should be >=4 lines" requirement. Returns a list of
+    short-paragraph warnings (empty list if everything passes). Headings,
+    bullet points, and blank lines are not counted as paragraphs."""
+    warnings = []
+    paragraphs = re.split(r"\n\s*\n", content_markdown.strip())
+    for para in paragraphs:
+        para = para.strip()
+        if not para or para.startswith(("#", "-", "*", "1.", "2.", "3.")):
+            continue  # headings and list blocks aren't prose paragraphs
+        # Count sentences as a proxy for "lines" of substantive content —
+        # markdown paragraphs are usually a single wrapped block, so sentence
+        # count is a more meaningful signal than literal newline count.
+        sentence_count = len(re.findall(r"[.!?](?:\s|$)", para))
+        line_count = max(sentence_count, para.count("\n") + 1)
+        if line_count < min_lines:
+            preview = para[:60] + ("…" if len(para) > 60 else "")
+            warnings.append(f"Paragraph starting \"{preview}\" has only {line_count} line(s), fewer than the required {min_lines}.")
+    return warnings
 
 
 def _slugify(text, max_len=80):
@@ -541,6 +587,81 @@ def generate_blog_post(hf_token, model_name, topic, keywords, tone="informative"
     return data
 
 
+# ======================================================================
+# LOCAL / TOKEN-FREE GENERATION — PrismML's "Bonsai" model
+# ======================================================================
+# Bonsai (deepgrove/PrismML, released March 2026) is a small, efficient,
+# openly-licensed (Apache 2.0) model designed to run on ordinary hardware —
+# no gated-license approval and no API token required, unlike most
+# Hugging Face Inference API models. This is the "no tokens" generation
+# path: the model's weights download once (needs internet the first time)
+# and then run locally via the `transformers` library, entirely offline
+# and free after that.
+#
+# Trade-off to be upfront about: this needs `torch` + `transformers`
+# installed (see requirements-local.txt) and enough RAM to hold the model
+# in memory — practical on a laptop or a real server, but NOT on Render's
+# free tier (512MB-1GB RAM limit), which is too small even for the
+# smallest Bonsai variant. Use this mode locally; use the Hugging Face
+# API mode (generate_blog_post above) for a hosted deployment.
+
+LOCAL_MODEL_NAME = "deepgrove/Bonsai"
+_LOCAL_MODEL_CACHE = {"model": None, "tokenizer": None}
+
+
+def _load_local_model(model_name=LOCAL_MODEL_NAME):
+    """Loads the model once and keeps it in memory for the process lifetime
+    — reloading multi-hundred-MB weights on every request would make each
+    generation call unusably slow."""
+    if _LOCAL_MODEL_CACHE["model"] is not None:
+        return _LOCAL_MODEL_CACHE["model"], _LOCAL_MODEL_CACHE["tokenizer"]
+    try:
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+    except ImportError:
+        raise RuntimeError(
+            "Local (no-token) generation needs torch + transformers installed. "
+            "Run: pip install -r requirements-local.txt"
+        )
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    model = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=torch.float32)
+    _LOCAL_MODEL_CACHE["model"] = model
+    _LOCAL_MODEL_CACHE["tokenizer"] = tokenizer
+    return model, tokenizer
+
+
+def generate_blog_post_local(topic, keywords, tone="informative", length=800, max_new_tokens=1200, model_name=LOCAL_MODEL_NAME):
+    """Same output contract as generate_blog_post() (title/meta_description/
+    slug/content_markdown), but runs the Bonsai model locally — no Hugging
+    Face token needed at all."""
+    model, tokenizer = _load_local_model(model_name)
+    user_prompt = USER_PROMPT_TEMPLATE.format(topic=topic, keywords=keywords or topic, tone=tone, length=length)
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]
+
+    import torch
+    prompt_text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    inputs = tokenizer(prompt_text, return_tensors="pt")
+    with torch.no_grad():
+        output_ids = model.generate(
+            **inputs,
+            max_new_tokens=max_new_tokens,
+            temperature=0.7,
+            do_sample=True,
+            pad_token_id=tokenizer.eos_token_id,
+        )
+    raw_text = tokenizer.decode(output_ids[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+
+    data = _extract_json(raw_text)
+    data.setdefault("title", topic)
+    data.setdefault("meta_description", "")
+    data.setdefault("content_markdown", "")
+    data["slug"] = _slugify(data.get("slug") or data.get("title", topic))
+    return data
+
+
 def analyze_text(title, meta_description, body_markdown, target_keywords=None):
     """Scores generated/pasted markdown the same way a live page is scored."""
     text_only = re.sub(r"[#*_`>\[\]()!-]", " ", body_markdown)
@@ -558,6 +679,93 @@ def analyze_text(title, meta_description, body_markdown, target_keywords=None):
     }
     score, notes = score_signals(signals, target_keywords)
     return score, notes, len(words)
+
+
+# ======================================================================
+# SEO AUTO-OPTIMIZE — rewrites a draft to fix its own flagged issues
+# ======================================================================
+
+REFRESH_PROMPT_TEMPLATE = """Improve this existing blog post to fix the specific SEO issues listed
+below. Keep the core topic and any still-accurate information — this is a targeted fix, not a
+rewrite from scratch.
+
+Existing title: {existing_title}
+Existing meta description: {existing_meta}
+Existing content:
+---
+{existing_body}
+---
+
+Specific issues to fix: {issues}
+Target keywords: {keywords}
+Tone: {tone}
+
+Writing style — this matters as much as SEO structure:
+- Write like a knowledgeable human, not an AI. Avoid overused AI-writing
+  patterns ("In today's fast-paced world", "It's important to note that",
+  generic filler). Vary sentence length naturally.
+- Every paragraph must have at least 4 lines/sentences of substantive content.
+
+Requirements:
+- Output valid JSON only, no markdown fences, no commentary before or after.
+- JSON keys: "title", "meta_description", "slug", "content_markdown"
+- "title": under 60 characters, includes the primary keyword
+- "meta_description": 120-160 characters, includes the primary keyword
+- "slug": lowercase, hyphenated, short (reuse the existing slug/topic if it's
+  already good)
+- "content_markdown": the full improved post in Markdown, fixing every issue
+  listed above specifically — don't just paraphrase, actually address each one
+  (e.g. if "thin content" is listed, meaningfully expand the content; if
+  "missing target keyword" is listed, work it in naturally).
+"""
+
+
+def auto_optimize_post(hf_token, model_name, title, meta_description, content_markdown,
+                        issues, keywords="", tone="informative", use_local=False, max_tokens=2500):
+    """Rewrites a draft to address its own SEO issues (list of strings, e.g.
+    from score_signals' notes), then re-scores the result. Returns
+    (new_data, new_score, new_notes, new_word_count) so the caller can show
+    a clear before/after. Works with either the Hugging Face API (hf_token)
+    or the local no-token Bonsai model (use_local=True)."""
+    issues_text = "; ".join(issues) if issues else "general SEO improvement pass"
+    prompt = REFRESH_PROMPT_TEMPLATE.format(
+        existing_title=title, existing_meta=meta_description, existing_body=content_markdown[:6000],
+        issues=issues_text, keywords=keywords or title, tone=tone,
+    )
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+
+    if use_local:
+        model, tokenizer = _load_local_model()
+        import torch
+        prompt_text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        inputs = tokenizer(prompt_text, return_tensors="pt")
+        with torch.no_grad():
+            output_ids = model.generate(**inputs, max_new_tokens=1500, temperature=0.6,
+                                         do_sample=True, pad_token_id=tokenizer.eos_token_id)
+        raw_text = tokenizer.decode(output_ids[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+    else:
+        if not hf_token:
+            raise RuntimeError("A Hugging Face token is required. Get one at huggingface.co/settings/tokens.")
+        if InferenceClient is None:
+            raise RuntimeError("huggingface_hub is not installed. Run: pip install huggingface_hub")
+        client = InferenceClient(model=model_name, token=hf_token, timeout=120)
+        completion = client.chat_completion(messages=messages, max_tokens=max_tokens, temperature=0.6)
+        raw_text = completion.choices[0].message.content
+
+    data = _extract_json(raw_text)
+    data.setdefault("title", title)
+    data.setdefault("meta_description", meta_description)
+    data.setdefault("content_markdown", content_markdown)
+    data["slug"] = _slugify(data.get("slug") or data.get("title", title))
+
+    kw_list = [k.strip() for k in keywords.split(",") if k.strip()] if keywords else None
+    new_score, new_notes, new_word_count = analyze_text(
+        data["title"], data["meta_description"], data["content_markdown"], kw_list
+    )
+    return data, new_score, new_notes, new_word_count
 
 
 # ======================================================================

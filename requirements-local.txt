@@ -1,0 +1,13 @@
+# Optional — only needed for the "Bonsai (no token, local)" generation mode.
+# Not required for normal use (Audit & Prune, Hugging Face API generation,
+# publishing, social posting) — install these only if you want token-free
+# local text generation.
+#
+#   pip install -r requirements-local.txt
+#
+# NOTE: needs real RAM to hold the model (a few GB depending on variant) —
+# fine on a laptop or a proper server, but too much for Render's free tier
+# (512MB-1GB). Use the Hugging Face API mode for hosted deployments instead.
+
+torch>=2.2
+transformers>=4.45

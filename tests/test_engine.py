@@ -219,5 +219,23 @@ class TestCrawlDiagnostics(unittest.TestCase):
         self.assertEqual(engine.LAST_CRAWL_DIAGNOSTICS["errors"], [])
 
 
+class TestParagraphLengthValidator(unittest.TestCase):
+    def test_short_paragraph_flagged(self):
+        content = "# Title\n\nToo short. Only two sentences here."
+        warnings = engine.validate_paragraph_length(content)
+        self.assertTrue(any("2 line" in w for w in warnings))
+
+    def test_long_enough_paragraph_passes(self):
+        content = ("# Title\n\nFirst sentence here. Second sentence adds detail. "
+                   "Third sentence continues the thought. Fourth sentence wraps it up.")
+        warnings = engine.validate_paragraph_length(content)
+        self.assertEqual(warnings, [])
+
+    def test_headings_and_bullets_not_flagged(self):
+        content = "# Title\n\n## Subheading\n\n- one\n- two\n- three"
+        warnings = engine.validate_paragraph_length(content)
+        self.assertEqual(warnings, [])
+
+
 if __name__ == "__main__":
     unittest.main()

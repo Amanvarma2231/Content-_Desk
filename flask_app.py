@@ -85,6 +85,7 @@ def audit():
 def generate():
     post = None
     if request.method == "POST":
+        use_local = bool(request.form.get("use_local"))
         hf_token = request.form.get("hf_token", "").strip()
         model_name = request.form.get("model_name", "google/gemma-2-9b-it").strip()
         topic = request.form.get("topic", "").strip()
@@ -100,7 +101,10 @@ def generate():
             return redirect(url_for("generate"))
 
         try:
-            data = engine.generate_blog_post(hf_token, model_name, topic, keywords, tone, length)
+            if use_local:
+                data = engine.generate_blog_post_local(topic, keywords, tone, length)
+            else:
+                data = engine.generate_blog_post(hf_token, model_name, topic, keywords, tone, length)
         except Exception as e:
             flash(f"Generation failed: {e}", "error")
             return redirect(url_for("generate"))
@@ -109,6 +113,7 @@ def generate():
         score, notes, word_count = engine.analyze_text(
             data["title"], data["meta_description"], data["content_markdown"], kw_list
         )
+        paragraph_warnings = engine.validate_paragraph_length(data["content_markdown"])
 
         post = {
             "id": engine.get_next_post_id(),
@@ -119,7 +124,10 @@ def generate():
             "content_markdown": data["content_markdown"],
             "word_count": word_count,
             "seo_score": score,
-            "seo_notes": notes,
+            "seo_notes": notes + paragraph_warnings,
+            "keywords": keywords,
+            "tone": tone,
+            "use_local": use_local,
             "status": "draft",
             "published_url": "",
             "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -152,7 +160,50 @@ def post_detail(post_id):
     if not post:
         flash("Post not found.", "error")
         return redirect(url_for("posts"))
-    return render_template("post_detail.html", post=post)
+    return render_template("post_detail.html", post=post, hf_token_default=os.environ.get("HF_TOKEN", ""))
+
+
+@app.route("/posts/<int:post_id>/optimize", methods=["POST"])
+def optimize(post_id):
+    """SEO auto-optimize: rewrites the draft to address its own flagged
+    issues (seo_notes), then re-scores. Replaces the post's content in
+    place so the person sees a clear before/after in the ledger."""
+    post = next((p for p in engine.POSTS if p["id"] == post_id), None)
+    if not post:
+        flash("Post not found.", "error")
+        return redirect(url_for("posts"))
+
+    use_local = post.get("use_local", False)
+    hf_token = request.form.get("hf_token", "").strip()
+    model_name = request.form.get("model_name", "google/gemma-2-9b-it").strip()
+
+    before_score = post["seo_score"]
+    try:
+        data, new_score, new_notes, new_word_count = engine.auto_optimize_post(
+            hf_token, model_name, post["title"], post["meta_description"], post["content_markdown"],
+            issues=post.get("seo_notes", []), keywords=post.get("keywords", ""),
+            tone=post.get("tone", "informative"), use_local=use_local,
+        )
+    except Exception as e:
+        flash(f"Auto-optimize failed: {e}", "error")
+        return redirect(url_for("post_detail", post_id=post_id))
+
+    paragraph_warnings = engine.validate_paragraph_length(data["content_markdown"])
+    post["title"] = data["title"]
+    post["meta_description"] = data["meta_description"]
+    post["slug"] = data["slug"]
+    post["content_markdown"] = data["content_markdown"]
+    post["word_count"] = new_word_count
+    post["seo_score"] = new_score
+    post["seo_notes"] = new_notes + paragraph_warnings
+
+    try:
+        engine.save_post_update(post)
+    except Exception:
+        app.logger.exception("Failed to persist auto-optimize result")
+
+    flash(f"Auto-optimized: SEO score {before_score} → {new_score}/100.", "success")
+    return redirect(url_for("post_detail", post_id=post_id))
 
 
 @app.route("/posts/<int:post_id>/publish", methods=["POST"])

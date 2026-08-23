@@ -3,14 +3,32 @@
 {% block content %}
 <p class="eyebrow">Draft with AI</p>
 <h3>Write an SEO-ready post</h3>
-<p class="subhead">Uses a Hugging Face hosted model. Get a free token at
-  <a href="https://huggingface.co/settings/tokens" target="_blank">huggingface.co/settings/tokens</a>.</p>
+<p class="subhead">Every draft is written to sound human — varied sentence rhythm, no AI filler phrases, and paragraphs with real substance (at least 4 lines each).</p>
 
 <form method="post" class="card">
   <div class="field-row">
+    <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; cursor:pointer;">
+      <input type="checkbox" id="use_local" name="use_local" style="width:auto;" onchange="
+        document.getElementById('hf-fields').style.display = this.checked ? 'none' : 'flex';
+        document.getElementById('local-note').style.display = this.checked ? 'block' : 'none';
+      ">
+      Use Bonsai (free, local, no token required)
+    </label>
+  </div>
+
+  <p id="local-note" class="flash info" style="display:none;">
+    Runs PrismML's Bonsai model locally on this machine — no Hugging Face token needed.
+    First run downloads the model (needs internet once); after that it's fully offline.
+    Needs <code>torch</code> + <code>transformers</code> installed
+    (<code>pip install -r requirements-local.txt</code>) and enough RAM — works well on a
+    laptop, but won't fit on Render's free tier. Use the Hugging Face API mode instead for a
+    hosted deployment.
+  </p>
+
+  <div id="hf-fields" class="field-row">
     <div class="field">
       <label for="hf_token">Hugging Face token</label>
-      <input type="password" id="hf_token" name="hf_token" placeholder="hf_..." value="{{ hf_token_default }}" required>
+      <input type="password" id="hf_token" name="hf_token" placeholder="hf_..." value="{{ hf_token_default }}">
     </div>
     <div class="field">
       <label for="model_name">Model</label>

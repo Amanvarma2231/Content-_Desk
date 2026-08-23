@@ -33,14 +33,16 @@ zero duplicated business rules between the two.
 
 | | |
 |---|---|
-| 🔍 **Site audit & content pruning** | Crawls a site, scores each page (title/meta length, H1s, word count, internal links, canonical tags), flags near-duplicate pages by TF-IDF similarity, and recommends Keep / Refresh / Consolidate / Remove with a confidence score and plain-English reasoning |
-| ✍️ **AI blog generation** | Writes an SEO-structured post (title, meta description, slug, Markdown body) from a topic and target keywords, using any Hugging Face hosted model |
+| 🔍 **Site audit & content pruning** | Crawls a site, scores each page (title/meta length, H1s, word count, internal links, canonical tags), flags near-duplicate pages by TF-IDF similarity, and recommends Keep / Refresh / Consolidate / Remove with a confidence score and plain-English reasoning — each score's specific issues are listed out individually, not just a bare number |
+| ✍️ **AI blog generation** | Writes an SEO-structured post (title, meta description, slug, Markdown body) from a topic and target keywords — humanized writing style (no AI filler phrases), with every paragraph enforced at 4+ lines of real content |
+| 🌱 **Token-free generation option** | Optionally use PrismML's open **Bonsai** model locally — no Hugging Face token needed at all, runs fully offline after the first download |
+| 🛠️ **SEO auto-optimize** | One click rewrites a draft to specifically fix its own flagged SEO issues, then re-scores it so you see the before/after |
 | 📊 **SEO scoring** | The same scoring engine grades both live pages and freshly generated drafts, so you can compare apples to apples |
 | 🚀 **Publishing** | Publish to a local HTML/Markdown file, or straight to WordPress via the REST API (Application Password auth) |
 | 📣 **Social auto-posting** | Optionally share a published post to X (Twitter), LinkedIn, or Facebook Pages |
-| 💾 **Persistence** | Every draft and publish is saved to a local SQLite database — nothing is lost on restart |
+| 💾 **Persistence** | Every draft, edit, and publish is saved to a local SQLite database — nothing is lost on restart |
 | 📤 **CSV export** | Download any audit as a CSV for sharing or further analysis |
-| 🧪 **Tested** | 26 unit tests covering scoring, classification, duplicate detection, and persistence — run automatically on every push via GitHub Actions |
+| 🧪 **Tested** | 32 unit tests covering scoring, classification, duplicate detection, paragraph validation, and persistence — run automatically on every push via GitHub Actions |
 | 🖥️ **Two interfaces, one engine** | Flask web dashboard and a Tkinter desktop app, both calling the same `core/engine.py` |
 
 ## Architecture

@@ -13,8 +13,17 @@
 
 {% if post.seo_notes %}
 <div class="flash info">
-  <strong>SEO notes:</strong>
+  <strong>SEO notes ({{ post.seo_notes|length }} issue(s) found):</strong>
   <ul style="margin:0.4rem 0 0;">{% for n in post.seo_notes %}<li>{{ n }}</li>{% endfor %}</ul>
+  {% if post.status != 'published' %}
+  <form method="post" action="{{ url_for('optimize', post_id=post.id) }}" style="margin-top:0.75rem;">
+    {% if not post.use_local %}
+    <input type="hidden" name="hf_token" value="{{ hf_token_default }}">
+    <input type="hidden" name="model_name" value="google/gemma-2-9b-it">
+    {% endif %}
+    <button class="btn btn-outline" type="submit" style="padding:0.4rem 1rem; font-size:0.85rem;">Auto-optimize — rewrite to fix these issues</button>
+  </form>
+  {% endif %}
 </div>
 {% endif %}
 
