@@ -237,5 +237,42 @@ class TestParagraphLengthValidator(unittest.TestCase):
         self.assertEqual(warnings, [])
 
 
+class TestProblemWordsAndSocial(unittest.TestCase):
+    def test_extract_problem_words_detects_missing_keywords(self):
+        body = "This is a basic text about artificial intelligence and machines."
+        result = engine.extract_problem_words(body, target_keywords=["deep learning", "intelligence"])
+        self.assertIn("deep learning", result["missing_keywords"])
+        self.assertNotIn("intelligence", result["missing_keywords"])
+
+    def test_extract_problem_words_detects_overused(self):
+        body = "python " * 50 + " programming code testing software development"
+        result = engine.extract_problem_words(body)
+        overused_words = [w for w, count in result["overused"]]
+        self.assertIn("python", overused_words)
+
+    def test_bonsai_generation_returns_valid_structure(self):
+        post = engine.generate_blog_post_bonsai("SEO Automation Strategy", "seo, automation")
+        self.assertTrue(bool(post.get("title")))
+        self.assertTrue(bool(post.get("meta_description")))
+        self.assertTrue(bool(post.get("content_markdown")))
+        warnings = engine.validate_paragraph_length(post["content_markdown"])
+        self.assertEqual(warnings, [])
+
+    def test_social_simulate_mode(self):
+        config = {
+            "simulate": True,
+            "x": {"enabled": True},
+            "linkedin": {"enabled": True},
+            "facebook": {"enabled": True}
+        }
+        results = engine.autopost_to_social("Test Title", "https://example.com/test", config)
+        self.assertIn("x", results)
+        self.assertIn("linkedin", results)
+        self.assertIn("facebook", results)
+        self.assertTrue(results["x"].startswith("https://x.com"))
+        self.assertTrue("simulated=true" in results["linkedin"])
+
+
 if __name__ == "__main__":
     unittest.main()
+

@@ -1,26 +1,123 @@
 {% extends "base.html" %}
-{% block title %}Posts — Content Desk{% endblock %}
+{% block title %}Posts Ledger — Content Desk{% endblock %}
+
 {% block content %}
-<p class="eyebrow">Post Ledger</p>
-<h3>Everything drafted so far</h3>
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+  <div>
+    <span class="eyebrow-badge">
+      <i class="fa-solid fa-layer-group"></i> Content Repository
+    </span>
+    <h3 class="text-3xl font-extrabold text-slate-900 m-0">Content Ledger &amp; Drafts</h3>
+    <p class="subhead">Manage all generated drafts, track SEO scores, auto-optimize content, and distribute across social platforms.</p>
+  </div>
+  <div>
+    <a href="{{ url_for('generate') }}" class="btn btn-accent px-5 py-2.5 shadow-md">
+      <i class="fa-solid fa-plus mr-1"></i> Draft New Post
+    </a>
+  </div>
+</div>
 
 {% if not posts %}
-  <div class="empty-state">Nothing here yet — go to <a href="{{ url_for('generate') }}">Generate Blog</a> to write your first draft.</div>
+<div class="card text-center py-16 border-dashed border-2 border-slate-200">
+  <div class="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto text-2xl mb-4">
+    <i class="fa-solid fa-pen-fancy"></i>
+  </div>
+  <h4 class="text-xl font-bold text-slate-800 mb-1">No Posts Drafted Yet</h4>
+  <p class="text-slate-500 max-w-md mx-auto text-sm mb-6">Start writing your first SEO-optimized, humanized post using Bonsai LLM without tokens.</p>
+  <a href="{{ url_for('generate') }}" class="btn btn-accent px-6 py-2.5">
+    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Write First Blog Post
+  </a>
+</div>
 {% else %}
-<table class="proof">
-  <thead><tr><th>Title</th><th>Words</th><th>SEO</th><th>Status</th><th>Published</th><th></th></tr></thead>
-  <tbody>
+
+<!-- Post Cards Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
   {% for p in posts %}
-    <tr>
-      <td>{{ p.title }}</td>
-      <td>{{ p.word_count }}</td>
-      <td><span class="stamp {{ 'stamp-good' if p.seo_score >= 80 else ('stamp-warn' if p.seo_score >= 50 else 'stamp-poor') }}" style="width:36px;height:36px;font-size:0.72rem;">{{ p.seo_score }}</span></td>
-      <td><span class="tag {{ 'tag-KEEP' if p.status == 'published' else 'tag-REFRESH' }}">{{ p.status }}</span></td>
-      <td>{% if p.published_url %}<a href="{{ p.published_url }}" target="_blank">link</a>{% else %}—{% endif %}</td>
-      <td><a class="btn btn-outline" style="padding:0.35rem 0.9rem; font-size:0.82rem;" href="{{ url_for('post_detail', post_id=p.id) }}">View</a></td>
-    </tr>
+  <div class="card p-5 border-slate-200 hover:border-slate-300 flex flex-col justify-between transition-all group">
+    <div>
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <span class="score-badge {{ 'score-good' if p.seo_score >= 80 else ('score-warn' if p.seo_score >= 50 else 'score-poor') }}">
+          {{ p.seo_score }}
+        </span>
+        <div class="flex items-center gap-1.5">
+          <span class="tag {{ 'tag-KEEP' if p.status == 'published' else 'tag-REFRESH' }}">
+            {{ p.status }}
+          </span>
+        </div>
+      </div>
+
+      <h4 class="text-base font-bold text-slate-900 line-clamp-2 group-hover:text-indigo-600 transition-colors mb-2">
+        <a href="{{ url_for('post_detail', post_id=p.id) }}">{{ p.title }}</a>
+      </h4>
+      <p class="text-xs text-slate-500 line-clamp-2 mb-4 leading-relaxed">
+        {{ p.meta_description }}
+      </p>
+    </div>
+
+    <div class="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-mono">
+      <span><i class="fa-solid fa-align-left text-slate-400 mr-1"></i> {{ p.word_count }} words</span>
+      <a href="{{ url_for('post_detail', post_id=p.id) }}" class="btn btn-outline text-xs py-1.5 px-3 font-bold font-sans">
+        Inspect <i class="fa-solid fa-arrow-right text-[10px] ml-1"></i>
+      </a>
+    </div>
+  </div>
   {% endfor %}
-  </tbody>
-</table>
+</div>
+
+<!-- Detailed Table View -->
+<div class="modern-table-container">
+  <table class="proof">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Post Title &amp; Topic</th>
+        <th>Words</th>
+        <th>SEO Score</th>
+        <th>Status</th>
+        <th>Social Sync</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in posts %}
+      <tr>
+        <td class="font-mono text-xs text-slate-400">#{{ "%04d"|format(p.id) }}</td>
+        <td class="max-w-[320px]">
+          <a href="{{ url_for('post_detail', post_id=p.id) }}" class="font-bold text-slate-900 hover:text-indigo-600 block truncate">
+            {{ p.title }}
+          </a>
+          <span class="text-xs text-slate-400 block truncate font-sans mt-0.5">{{ p.topic }}</span>
+        </td>
+        <td class="font-mono font-medium text-slate-700">{{ p.word_count }}</td>
+        <td>
+          <span class="score-badge {{ 'score-good' if p.seo_score >= 80 else ('score-warn' if p.seo_score >= 50 else 'score-poor') }} scale-90">
+            {{ p.seo_score }}
+          </span>
+        </td>
+        <td>
+          <span class="tag {{ 'tag-KEEP' if p.status == 'published' else 'tag-REFRESH' }}">
+            {{ p.status }}
+          </span>
+        </td>
+        <td class="text-xs">
+          {% if p.social_results %}
+            <span class="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+              <i class="fa-solid fa-circle-check"></i> {{ p.social_results|length }} Channels
+            </span>
+          {% else %}
+            <span class="text-slate-400">—</span>
+          {% endif %}
+        </td>
+        <td>
+          <a class="btn btn-outline text-xs py-1 px-3" href="{{ url_for('post_detail', post_id=p.id) }}">
+            Open Post
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endif %}
 {% endblock %}
+

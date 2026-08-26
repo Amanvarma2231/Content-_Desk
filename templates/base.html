@@ -3,36 +3,89 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Content Desk{% endblock %}</title>
+  <title>{% block title %}Content Desk — AI SEO & Publishing Desk{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
-  <header class="masthead">
-    <div class="wrap">
-      <a class="brand" href="{{ url_for('audit') }}">
-        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="">
-        <span class="brand-text">Content Desk<small>Audit · Draft · Publish</small></span>
-      </a>
-      <nav>
-        <a href="{{ url_for('audit') }}" class="{{ 'active' if request.endpoint == 'audit' }}">Audit &amp; Prune</a>
-        <a href="{{ url_for('generate') }}" class="{{ 'active' if request.endpoint == 'generate' }}">Generate Blog</a>
-        <a href="{{ url_for('posts') }}" class="{{ 'active' if request.endpoint in ['posts', 'post_detail'] }}">Posts</a>
-      </nav>
-    </div>
-  </header>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col justify-between">
+  <div>
+    <!-- Sticky Navigation Masthead -->
+    <header class="masthead shadow-lg">
+      <div class="wrap">
+        <a class="brand" href="{{ url_for('audit') }}">
+          <div class="brand-icon-box">
+            <i class="fa-solid fa-feather-pointed"></i>
+          </div>
+          <div class="brand-text">
+            Content Desk
+            <small>Audit · Draft · Auto-Optimize · Social</small>
+          </div>
+        </a>
+        <nav class="nav-pills">
+          <a href="{{ url_for('audit') }}" class="nav-link {{ 'active' if request.endpoint == 'audit' }}">
+            <i class="fa-solid fa-magnifying-glass-chart"></i>
+            <span>Audit &amp; Prune</span>
+          </a>
+          <a href="{{ url_for('generate') }}" class="nav-link {{ 'active' if request.endpoint == 'generate' }}">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>Generate Blog</span>
+          </a>
+          <a href="{{ url_for('posts') }}" class="nav-link {{ 'active' if request.endpoint in ['posts', 'post_detail'] }}">
+            <i class="fa-solid fa-newspaper"></i>
+            <span>Posts Ledger</span>
+          </a>
+        </nav>
+      </div>
+    </header>
 
-  <div class="container">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="flash {{ 'error' if category == 'error' else ('info' if category == 'info' else '') }}">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
-    {% block content %}{% endblock %}
+    <!-- Main Container -->
+    <main class="container">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="flash-box {{ 'flash-error' if category == 'error' else ('flash-info' if category == 'info' else 'flash-success') }}">
+              <div class="flex items-center gap-3">
+                <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else ('fa-circle-info' if category == 'info' else 'fa-circle-check') }} text-lg"></i>
+                <span>{{ message }}</span>
+              </div>
+              <button onclick="this.parentElement.remove()" class="text-current opacity-60 hover:opacity-100 transition-opacity">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
   </div>
+
+  <!-- Professional Modern Footer -->
+  <footer class="desk-footer bg-slate-900 text-slate-400 border-t border-slate-800 py-8 mt-16">
+    <div class="max-w-6xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-2">
+        <div class="w-6 h-6 rounded bg-emerald-500 flex items-center justify-center text-slate-900 text-xs font-bold">
+          <i class="fa-solid fa-feather-pointed"></i>
+        </div>
+        <span class="font-bold text-slate-200">Content Desk</span>
+        <span class="text-xs text-slate-500">— Enterprise Content Ops &amp; AI Publishing Engine</span>
+      </div>
+      <div class="flex items-center gap-6 text-sm">
+        <span class="inline-flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2.5 py-1 rounded-full">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Bonsai LLM Active (Token-Free)
+        </span>
+        <a href="https://content-desk.onrender.com" target="_blank" class="hover:text-slate-200 transition-colors">
+          <i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> Live Production
+        </a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>
+

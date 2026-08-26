@@ -1,68 +1,217 @@
 {% extends "base.html" %}
-{% block title %}Audit & Prune — Content Desk{% endblock %}
-{% block content %}
-<p class="eyebrow">Content Pruning · SEO Audit</p>
-<h3>What's working on your site — and what isn't</h3>
-<p class="subhead">Crawl a website and get a page-by-page verdict: Keep, Refresh, Consolidate, or Remove — with the reasoning behind each call.</p>
+{% block title %}Audit &amp; Content Pruning — Content Desk{% endblock %}
 
-<form method="post" class="card">
+{% block content %}
+<div class="mb-8">
+  <span class="eyebrow-badge">
+    <i class="fa-solid fa-chart-pie"></i> Content Pruning &amp; SEO Engine
+  </span>
+  <h3 class="text-3xl font-extrabold text-slate-900">Website SEO Audit &amp; Content Pruner</h3>
+  <p class="subhead">Crawl your website to identify underperforming content, calculate precise SEO scores, and list specific problem words hurting search visibility.</p>
+</div>
+
+<!-- Crawl Input Form -->
+<form method="post" class="card mb-8 border-slate-200">
   <div class="field-row">
-    <div class="field" style="flex:3;">
-      <label for="root_url">Website URL</label>
-      <input type="url" id="root_url" name="root_url" placeholder="https://example.com" value="{{ root_url }}" required>
+    <div class="field" style="flex: 4;">
+      <label for="root_url" class="flex items-center gap-1.5">
+        <i class="fa-solid fa-globe text-slate-400"></i> Website URL
+      </label>
+      <input type="url" id="root_url" name="root_url" placeholder="https://example.com" value="{{ root_url }}" required class="shadow-sm">
     </div>
-    <div class="field" style="flex:1;">
-      <label for="max_pages">Max pages</label>
-      <input type="number" id="max_pages" name="max_pages" value="15" min="1" max="60">
+    <div class="field" style="flex: 1; min-width: 130px;">
+      <label for="max_pages" class="flex items-center gap-1.5">
+        <i class="fa-solid fa-layer-group text-slate-400"></i> Max Pages
+      </label>
+      <input type="number" id="max_pages" name="max_pages" value="15" min="1" max="60" class="shadow-sm">
     </div>
-    <div class="field" style="flex:0 0 auto;">
-      <button class="btn btn-accent" type="submit">Run Audit</button>
+    <div class="field" style="flex: 0 0 auto;">
+      <button class="btn btn-accent px-6 py-2.5 h-[42px]" type="submit">
+        <i class="fa-solid fa-bolt"></i>
+        <span>Run Deep Audit</span>
+      </button>
     </div>
   </div>
-  <p style="font-size:0.82rem; color:var(--ink-40); margin:0.5rem 0 0;">
-    Tip: search engines and some platforms block automated crawling (their own robots.txt policy —
-    not specific to this tool). Use a regular website — your own site, a blog, or
-    <a href="#" onclick="document.getElementById('root_url').value='https://example.com'; return false;">example.com</a> to try it.
-  </p>
+  <div class="flex items-center gap-2 text-xs text-slate-500 bg-slate-50 p-3 rounded-lg border border-slate-100 mt-2">
+    <i class="fa-solid fa-circle-info text-blue-500"></i>
+    <span>Quick test suggestions: Try your site, or test with <a href="#" onclick="document.getElementById('root_url').value='https://trendanalyzer-frontend.onrender.com/analytics'; return false;" class="text-blue-600 font-semibold underline">TrendAnalyzer Analytics URL</a> or <a href="#" onclick="document.getElementById('root_url').value='https://example.com'; return false;" class="text-blue-600 font-semibold underline">example.com</a></span>
+  </div>
 </form>
 
 {% if results %}
-<div class="summary-bar">
-  <span class="tag tag-KEEP">Keep {{ counts.KEEP }}</span>
-  <span class="tag tag-REFRESH">Refresh {{ counts.REFRESH }}</span>
-  <span class="tag tag-CONSOLIDATE">Consolidate {{ counts.CONSOLIDATE }}</span>
-  <span class="tag tag-REMOVE">Remove {{ counts.REMOVE }}</span>
-  <a href="{{ url_for('export_audit_csv') }}" class="btn btn-outline" style="margin-left:auto; padding:0.35rem 0.9rem; font-size:0.82rem;">Export CSV</a>
+<!-- Summary Stat Metric Cards -->
+<div class="stats-grid mb-6">
+  <div class="stat-card border-slate-200">
+    <div class="stat-icon bg-slate-100 text-slate-700">
+      <i class="fa-solid fa-file-lines"></i>
+    </div>
+    <div>
+      <div class="stat-num text-slate-900">{{ results|length }}</div>
+      <div class="stat-label">Total Pages</div>
+    </div>
+  </div>
+
+  <div class="stat-card border-emerald-200 bg-emerald-50/40">
+    <div class="stat-icon bg-emerald-100 text-emerald-700">
+      <i class="fa-solid fa-circle-check"></i>
+    </div>
+    <div>
+      <div class="stat-num text-emerald-700">{{ counts.KEEP }}</div>
+      <div class="stat-label">Keep (Healthy)</div>
+    </div>
+  </div>
+
+  <div class="stat-card border-amber-200 bg-amber-50/40">
+    <div class="stat-icon bg-amber-100 text-amber-700">
+      <i class="fa-solid fa-rotate text-amber-600"></i>
+    </div>
+    <div>
+      <div class="stat-num text-amber-700">{{ counts.REFRESH }}</div>
+      <div class="stat-label">Refresh Needed</div>
+    </div>
+  </div>
+
+  <div class="stat-card border-indigo-200 bg-indigo-50/40">
+    <div class="stat-icon bg-indigo-100 text-indigo-700">
+      <i class="fa-solid fa-code-merge text-indigo-600"></i>
+    </div>
+    <div>
+      <div class="stat-num text-indigo-700">{{ counts.CONSOLIDATE }}</div>
+      <div class="stat-label">Consolidate</div>
+    </div>
+  </div>
+
+  <div class="stat-card border-rose-200 bg-rose-50/40">
+    <div class="stat-icon bg-rose-100 text-rose-700">
+      <i class="fa-solid fa-trash-can text-rose-600"></i>
+    </div>
+    <div>
+      <div class="stat-num text-rose-700">{{ counts.REMOVE }}</div>
+      <div class="stat-label">Remove / Prune</div>
+    </div>
+  </div>
 </div>
 
-<table class="proof">
-  <thead><tr><th>Page</th><th>Words</th><th>SEO</th><th>Verdict</th><th>Confidence</th><th>Reasoning</th></tr></thead>
-  <tbody>
-  {% for r in results %}
-    <tr>
-      <td><a href="{{ r.url }}" target="_blank">{{ r.title[:38] or r.url[:38] }}</a><br><small style="color:var(--ink-40)">{{ r.url[:55] }}</small></td>
-      <td>{{ r.word_count }}</td>
-      <td>
-        <span class="stamp {{ 'stamp-good' if r.seo_score >= 80 else ('stamp-warn' if r.seo_score >= 50 else 'stamp-poor') }}">{{ r.seo_score }}</span>
-      </td>
-      <td><span class="tag tag-{{ r.action }}">{{ r.action }}</span></td>
-      <td>{{ r.confidence }}%</td>
-      <td style="font-size:0.85rem; color:var(--ink-70);">
-        {{ r.reasoning }}
-        {% if r.seo_notes %}
-        <details style="margin-top:0.35rem;">
-          <summary style="cursor:pointer; font-family:var(--font-mono); font-size:0.7rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--red);">{{ r.seo_notes|length }} specific issue(s)</summary>
-          <ul style="margin:0.4rem 0 0; padding-left:1.1rem;">
-            {% for note in r.seo_notes %}<li>{{ note }}</li>{% endfor %}
-          </ul>
-        </details>
-        {% endif %}
-      </td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<div class="flex items-center justify-between mb-4">
+  <h4 class="text-lg font-bold text-slate-800 m-0">Detailed Page Audit Findings</h4>
+  <a href="{{ url_for('export_audit_csv') }}" class="btn btn-outline py-1.5 px-4 text-xs font-semibold">
+    <i class="fa-solid fa-file-csv mr-1 text-emerald-600"></i> Export CSV Report
+  </a>
+</div>
+
+<!-- Modern Results Table -->
+<div class="modern-table-container">
+  <table class="proof">
+    <thead>
+      <tr>
+        <th>Page Title &amp; URL</th>
+        <th>Words</th>
+        <th>SEO Score</th>
+        <th>Verdict</th>
+        <th>Confidence</th>
+        <th>Analysis &amp; Problem Words</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in results %}
+      <tr>
+        <td class="max-w-[280px]">
+          <a href="{{ r.url }}" target="_blank" class="font-semibold text-slate-900 hover:text-blue-600 block truncate">
+            {{ r.title or r.url }}
+          </a>
+          <span class="text-xs text-slate-400 block truncate font-mono mt-0.5">{{ r.url }}</span>
+        </td>
+        <td class="font-mono font-medium text-slate-700">{{ r.word_count }}</td>
+        <td>
+          <span class="score-badge {{ 'score-good' if r.seo_score >= 80 else ('score-warn' if r.seo_score >= 50 else 'score-poor') }}">
+            {{ r.seo_score }}
+          </span>
+        </td>
+        <td>
+          <span class="tag tag-{{ r.action }}">
+            {% if r.action == 'KEEP' %}<i class="fa-solid fa-check mr-1"></i>{% endif %}
+            {% if r.action == 'REFRESH' %}<i class="fa-solid fa-arrows-rotate mr-1"></i>{% endif %}
+            {% if r.action == 'CONSOLIDATE' %}<i class="fa-solid fa-object-ungroup mr-1"></i>{% endif %}
+            {% if r.action == 'REMOVE' %}<i class="fa-solid fa-trash mr-1"></i>{% endif %}
+            {{ r.action }}
+          </span>
+        </td>
+        <td class="font-mono text-sm font-semibold text-slate-600">{{ r.confidence }}%</td>
+        <td class="max-w-[420px]">
+          <div class="text-sm text-slate-700 mb-1.5">{{ r.reasoning }}</div>
+
+          <!-- Problem Words & SEO Notes Display -->
+          {% if r.problem_words or r.seo_notes %}
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 mt-2">
+            {% if r.problem_words %}
+              <div class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-1 flex items-center gap-1">
+                <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Word-Level SEO Problems:
+              </div>
+              <div class="flex flex-wrap gap-1 mb-1.5">
+                {% if r.problem_words.missing_keywords %}
+                  {% for kw in r.problem_words.missing_keywords %}
+                    <span class="chip chip-danger" title="Keyword missing from body">
+                      <i class="fa-solid fa-xmark"></i> Missing: <strong>{{ kw }}</strong>
+                    </span>
+                  {% endfor %}
+                {% endif %}
+
+                {% if r.problem_words.low_density %}
+                  {% for kw, pct in r.problem_words.low_density %}
+                    <span class="chip chip-warning" title="Density under 0.5%">
+                      <i class="fa-solid fa-arrow-trend-down"></i> Low Density: <strong>{{ kw }}</strong> ({{ pct }}%)
+                    </span>
+                  {% endfor %}
+                {% endif %}
+
+                {% if r.problem_words.overused %}
+                  {% for word, cnt in r.problem_words.overused %}
+                    <span class="chip chip-warning" title="Overused word">
+                      <i class="fa-solid fa-repeat"></i> Overused: <strong>{{ word }}</strong> (x{{ cnt }})
+                    </span>
+                  {% endfor %}
+                {% endif %}
+
+                {% if r.problem_words.title_not_in_body %}
+                  {% for word in r.problem_words.title_not_in_body %}
+                    <span class="chip chip-info" title="Title word not in body">
+                      <i class="fa-solid fa-heading"></i> In Title Only: <strong>{{ word }}</strong>
+                    </span>
+                  {% endfor %}
+                {% endif %}
+
+                {% if not r.problem_words.missing_keywords and not r.problem_words.low_density and not r.problem_words.overused and not r.problem_words.title_not_in_body %}
+                  <span class="chip chip-success"><i class="fa-solid fa-check"></i> Word usage is well balanced</span>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            {% if r.seo_notes %}
+            <details class="text-xs text-slate-500 mt-1">
+              <summary class="cursor-pointer font-mono font-semibold text-rose-600 hover:text-rose-700 uppercase">
+                {{ r.seo_notes|length }} Structural Signal(s)
+              </summary>
+              <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                {% for n in r.seo_notes %}<li>{{ n }}</li>{% endfor %}
+              </ul>
+            </details>
+            {% endif %}
+          </div>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% elif root_url == "" %}
-<div class="empty-state">No audit run yet — enter a website above and click "Run Audit."</div>
+<div class="card text-center py-16 border-dashed border-2 border-slate-200">
+  <div class="w-16 h-16 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-2xl mb-4">
+    <i class="fa-solid fa-radar"></i>
+  </div>
+  <h4 class="text-xl font-bold text-slate-800 mb-1">No Audit Run Yet</h4>
+  <p class="text-slate-500 max-w-md mx-auto text-sm">Enter any website URL in the box above and click "Run Deep Audit" to start scanning signals and problem words.</p>
+</div>
 {% endif %}
 {% endblock %}
+

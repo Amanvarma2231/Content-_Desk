@@ -1,68 +1,169 @@
 {% extends "base.html" %}
-{% block title %}Generate Blog — Content Desk{% endblock %}
-{% block content %}
-<p class="eyebrow">Draft with AI</p>
-<h3>Write an SEO-ready post</h3>
-<p class="subhead">Every draft is written to sound human — varied sentence rhythm, no AI filler phrases, and paragraphs with real substance (at least 4 lines each).</p>
+{% block title %}Generate Humanized SEO Blog — Content Desk{% endblock %}
 
-<form method="post" class="card">
-  <div class="field-row">
-    <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.92rem; cursor:pointer;">
-      <input type="checkbox" id="use_local" name="use_local" style="width:auto;" onchange="
-        document.getElementById('hf-fields').style.display = this.checked ? 'none' : 'flex';
-        document.getElementById('local-note').style.display = this.checked ? 'block' : 'none';
-      ">
-      Use Bonsai (free, local, no token required)
+{% block content %}
+<div class="mb-8">
+  <span class="eyebrow-badge">
+    <i class="fa-solid fa-brain"></i> AI Blog Writing Studio
+  </span>
+  <h3 class="text-3xl font-extrabold text-slate-900">Draft High-Ranking, Humanized Content</h3>
+  <p class="subhead">Powered by Bonsai LLM without tokens. Guaranteed human-like flow, rich context, and substantive paragraphs with ≥4 sentences each.</p>
+</div>
+
+<form method="post" class="card border-slate-200 shadow-md">
+  <!-- Provider Selection Grid -->
+  <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
+    <i class="fa-solid fa-microchip mr-1 text-slate-400"></i> Select AI Engine
+  </label>
+  
+  <div class="provider-grid">
+    <!-- Option 1: Bonsai (Default & Recommended) -->
+    <label class="provider-card selected" id="card-bonsai" onclick="selectProvider('bonsai')">
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-seedling"></i>
+          </div>
+          <div>
+            <div class="font-bold text-slate-900">Bonsai LLM</div>
+            <div class="text-xs text-slate-500">PrismML · Token-Free</div>
+          </div>
+        </div>
+        <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-300">
+          RECOMMENDED
+        </span>
+      </div>
+      <p class="text-xs text-slate-600 mt-3 mb-0">
+        Free, open-source model. No HuggingFace token or API keys required. Includes automatic Mistral-7B fallback.
+      </p>
+      <input type="radio" name="provider" value="bonsai" checked class="hidden" id="radio-bonsai">
+    </label>
+
+    <!-- Option 2: Hugging Face API -->
+    <label class="provider-card" id="card-hf" onclick="selectProvider('huggingface')">
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-cloud"></i>
+          </div>
+          <div>
+            <div class="font-bold text-slate-900">Hugging Face API</div>
+            <div class="text-xs text-slate-500">Gemma-2, Mistral, Llama</div>
+          </div>
+        </div>
+        <span class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full">
+          CUSTOM
+        </span>
+      </div>
+      <p class="text-xs text-slate-600 mt-3 mb-0">
+        Connect your HuggingFace user token to run larger cloud-hosted models.
+      </p>
+      <input type="radio" name="provider" value="huggingface" class="hidden" id="radio-hf">
+    </label>
+
+    <!-- Option 3: Local Offline -->
+    <label class="provider-card" id="card-local" onclick="selectProvider('local')">
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-laptop-code"></i>
+          </div>
+          <div>
+            <div class="font-bold text-slate-900">Local Hardware</div>
+            <div class="text-xs text-slate-500">PyTorch / Transformers</div>
+          </div>
+        </div>
+        <span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
+          OFFLINE
+        </span>
+      </div>
+      <p class="text-xs text-slate-600 mt-3 mb-0">
+        Run offline on your PC memory (Requires local GPU/RAM and PyTorch).
+      </p>
+      <input type="radio" name="provider" value="local" class="hidden" id="radio-local">
     </label>
   </div>
 
-  <p id="local-note" class="flash info" style="display:none;">
-    Runs PrismML's Bonsai model locally on this machine — no Hugging Face token needed.
-    First run downloads the model (needs internet once); after that it's fully offline.
-    Needs <code>torch</code> + <code>transformers</code> installed
-    (<code>pip install -r requirements-local.txt</code>) and enough RAM — works well on a
-    laptop, but won't fit on Render's free tier. Use the Hugging Face API mode instead for a
-    hosted deployment.
-  </p>
-
-  <div id="hf-fields" class="field-row">
+  <!-- Hugging Face API Fields (Shown only if HF selected) -->
+  <div id="hf-fields" class="field-row bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4" style="display: none;">
     <div class="field">
-      <label for="hf_token">Hugging Face token</label>
+      <label for="hf_token">Hugging Face API Token</label>
       <input type="password" id="hf_token" name="hf_token" placeholder="hf_..." value="{{ hf_token_default }}">
     </div>
     <div class="field">
-      <label for="model_name">Model</label>
+      <label for="model_name">Model Identifier</label>
       <input type="text" id="model_name" name="model_name" value="google/gemma-2-9b-it">
     </div>
   </div>
 
+  <!-- Core Content Topic & Keywords -->
   <div class="field-row">
-    <div class="field" style="flex:3;">
-      <label for="topic">Topic</label>
-      <input type="text" id="topic" name="topic" placeholder="e.g. Beginner's guide to on-page SEO" required>
+    <div class="field" style="flex: 3;">
+      <label for="topic" class="flex items-center gap-1">
+        <i class="fa-solid fa-pen-nib text-slate-400"></i> Blog Topic / Title Idea
+      </label>
+      <input type="text" id="topic" name="topic" placeholder="e.g. Actionable Strategies for SaaS SEO and Content Velocity in 2026" required class="font-medium text-slate-800">
     </div>
-    <div class="field">
-      <label for="length">Target length (words)</label>
-      <input type="number" id="length" name="length" value="800" min="200" max="2000">
+    <div class="field" style="flex: 2;">
+      <label for="keywords" class="flex items-center gap-1">
+        <i class="fa-solid fa-tags text-slate-400"></i> Target SEO Keywords (comma separated)
+      </label>
+      <input type="text" id="keywords" name="keywords" placeholder="e.g. saas seo, content velocity, b2b content marketing">
     </div>
   </div>
 
   <div class="field-row">
-    <div class="field" style="flex:2;">
-      <label for="keywords">Target keywords (comma separated)</label>
-      <input type="text" id="keywords" name="keywords" placeholder="seo, on-page seo, keyword research">
-    </div>
     <div class="field">
-      <label for="tone">Tone</label>
+      <label for="tone" class="flex items-center gap-1">
+        <i class="fa-solid fa-masks-theater text-slate-400"></i> Article Tone &amp; Voice
+      </label>
       <select id="tone" name="tone">
-        <option value="informative">Informative</option>
-        <option value="conversational">Conversational</option>
-        <option value="professional">Professional</option>
-        <option value="playful">Playful</option>
+        <option value="informative" selected>Informative &amp; Authoritative</option>
+        <option value="conversational">Conversational &amp; Engaging</option>
+        <option value="professional">Executive &amp; Professional</option>
+        <option value="playful">Creative &amp; Story-Driven</option>
       </select>
     </div>
+    <div class="field">
+      <div class="flex items-center justify-between mb-1">
+        <label for="length" class="m-0">
+          <i class="fa-solid fa-align-left text-slate-400 mr-1"></i> Target Word Count: <span id="len-val" class="font-bold text-slate-900 font-mono">800</span> words
+        </label>
+      </div>
+      <input type="range" id="length" name="length" min="300" max="1800" step="50" value="800" oninput="document.getElementById('len-val').innerText = this.value;" class="w-full mt-2 cursor-pointer accent-emerald-600">
+    </div>
   </div>
 
-  <button class="btn btn-accent" type="submit">Generate Draft</button>
+  <!-- Quality Assurance Box -->
+  <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 my-6 flex items-center justify-between flex-wrap gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center font-bold">
+        <i class="fa-solid fa-shield-check"></i>
+      </div>
+      <div>
+        <div class="text-xs font-bold text-emerald-900 uppercase tracking-wider">Humanized Structure Promise</div>
+        <div class="text-xs text-emerald-700">Every draft is formatted with substantive paragraphs (≥4 sentences per block), clean headings, and zero repetitive robotic filler.</div>
+      </div>
+    </div>
+    <button class="btn btn-accent px-8 py-3 text-base shadow-md" type="submit">
+      <i class="fa-solid fa-sparkles mr-1"></i> Generate Post Now
+    </button>
+  </div>
 </form>
+
+<script>
+function selectProvider(mode) {
+  ['bonsai', 'hf', 'local'].forEach(p => {
+    const card = document.getElementById('card-' + p);
+    if (card) card.classList.remove('selected');
+  });
+
+  const activeCard = document.getElementById(mode === 'huggingface' ? 'card-hf' : ('card-' + mode));
+  if (activeCard) activeCard.classList.add('selected');
+
+  document.getElementById('radio-' + (mode === 'huggingface' ? 'hf' : mode)).checked = true;
+  document.getElementById('hf-fields').style.display = (mode === 'huggingface') ? 'flex' : 'none';
+}
+</script>
 {% endblock %}
+

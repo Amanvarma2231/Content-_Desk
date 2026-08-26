@@ -6,15 +6,14 @@ Then open: http://127.0.0.1:5000
 
 Tabs:
   /            - Audit a website (content pruning: Keep/Refresh/Consolidate/Remove)
-  /generate    - Generate an SEO-optimized blog post (Hugging Face LLM)
-  /publish     - Publish a generated post locally or to WordPress, and auto-post to social
-  /posts       - See everything generated this session
+  /generate    - Generate an SEO-optimized blog post (Bonsai LLM / Hugging Face)
+  /posts       - Manage drafts, view SEO analysis & problem words, auto-optimize, and auto-post to social media
 """
 
 import os
 import logging
 from datetime import datetime
-from flask import Flask, render_template, request, redirect, url_for, flash
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 
 try:
     from dotenv import load_dotenv
@@ -27,24 +26,16 @@ from core import engine
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-secret-change-me")
 
-# Make sure exceptions actually show up in the hosting platform's log
-# viewer (e.g. Render's Logs tab) — gunicorn's default handler is quiet
-# about anything below WARNING otherwise.
 if not app.debug:
     logging.basicConfig(level=logging.INFO)
     app.logger.setLevel(logging.INFO)
 
-# Runs regardless of HOW the app is started (python flask_app.py locally,
-# or gunicorn wsgi:app in production) — the __main__ block below only
-# fires for the former, so anything the app needs at import time has to
-# live here instead.
 os.makedirs("posts", exist_ok=True)
 
-# Load any posts from a previous session (SQLite-backed) so the ledger
-# doesn't start empty every time the server restarts.
+# Load existing SQLite posts into memory
 engine.load_posts()
 
-# Simple in-memory "last audit" cache so /publish and /posts can reference it
+# Last audit cache
 LAST_AUDIT = {"root_url": "", "results": []}
 
 
@@ -83,11 +74,10 @@ def audit():
 
 @app.route("/generate", methods=["GET", "POST"])
 def generate():
-    post = None
     if request.method == "POST":
-        use_local = bool(request.form.get("use_local"))
-        hf_token = request.form.get("hf_token", "").strip()
-        model_name = request.form.get("model_name", "google/gemma-2-9b-it").strip()
+        provider = request.form.get("provider", "bonsai")  # bonsai | huggingface | local
+        hf_token = request.form.get("hf_token", "").strip() or os.environ.get("HF_TOKEN", "")
+        model_name = request.form.get("model_name", "deepgrove/Bonsai").strip()
         topic = request.form.get("topic", "").strip()
         keywords = request.form.get("keywords", "").strip()
         tone = request.form.get("tone", "informative")
@@ -101,10 +91,13 @@ def generate():
             return redirect(url_for("generate"))
 
         try:
-            if use_local:
+            if provider == "local":
                 data = engine.generate_blog_post_local(topic, keywords, tone, length)
-            else:
+            elif provider == "huggingface":
                 data = engine.generate_blog_post(hf_token, model_name, topic, keywords, tone, length)
+            else:
+                # Default: Bonsai Token-Free LLM with Mistral-7B fallback
+                data = engine.generate_blog_post_bonsai(topic, keywords, tone, length, hf_token=hf_token)
         except Exception as e:
             flash(f"Generation failed: {e}", "error")
             return redirect(url_for("generate"))
@@ -114,6 +107,9 @@ def generate():
             data["title"], data["meta_description"], data["content_markdown"], kw_list
         )
         paragraph_warnings = engine.validate_paragraph_length(data["content_markdown"])
+        problem_words = engine.extract_problem_words(
+            data["content_markdown"], target_keywords=kw_list, title=data["title"]
+        )
 
         post = {
             "id": engine.get_next_post_id(),
@@ -125,9 +121,10 @@ def generate():
             "word_count": word_count,
             "seo_score": score,
             "seo_notes": notes + paragraph_warnings,
+            "problem_words": problem_words,
             "keywords": keywords,
             "tone": tone,
-            "use_local": use_local,
+            "provider": provider,
             "status": "draft",
             "published_url": "",
             "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -135,15 +132,12 @@ def generate():
         try:
             engine.save_new_post(post)
         except Exception as e:
-            # Content was generated fine — a persistence hiccup shouldn't
-            # throw the whole draft away. Keep it in memory and warn instead
-            # of crashing the request.
             post["id"] = engine.get_next_post_id()
             engine.POSTS.append(post)
-            app.logger.exception("Failed to persist new post to the database")
-            flash(f"Draft ready, but it couldn't be saved permanently: {e}", "info")
+            app.logger.exception("Failed to persist new post to database")
+            flash(f"Draft ready, saved in memory: {e}", "info")
         else:
-            flash(f"Draft ready — SEO score {score}/100.", "success")
+            flash(f"Draft ready — SEO Score: {score}/100.", "success")
         return redirect(url_for("post_detail", post_id=post["id"]))
 
     return render_template("generate.html", hf_token_default=os.environ.get("HF_TOKEN", ""))
@@ -160,22 +154,31 @@ def post_detail(post_id):
     if not post:
         flash("Post not found.", "error")
         return redirect(url_for("posts"))
+    
+    # Compute problem words if not already on the post
+    if "problem_words" not in post or not post["problem_words"]:
+        kw_list = [k.strip() for k in post.get("keywords", "").split(",") if k.strip()]
+        post["problem_words"] = engine.extract_problem_words(
+            post.get("content_markdown", ""),
+            target_keywords=kw_list,
+            title=post.get("title", "")
+        )
+
     return render_template("post_detail.html", post=post, hf_token_default=os.environ.get("HF_TOKEN", ""))
 
 
 @app.route("/posts/<int:post_id>/optimize", methods=["POST"])
 def optimize(post_id):
-    """SEO auto-optimize: rewrites the draft to address its own flagged
-    issues (seo_notes), then re-scores. Replaces the post's content in
-    place so the person sees a clear before/after in the ledger."""
+    """SEO auto-optimize: rewrites the draft to fix identified issues and re-scores."""
     post = next((p for p in engine.POSTS if p["id"] == post_id), None)
     if not post:
         flash("Post not found.", "error")
         return redirect(url_for("posts"))
 
-    use_local = post.get("use_local", False)
-    hf_token = request.form.get("hf_token", "").strip()
-    model_name = request.form.get("model_name", "google/gemma-2-9b-it").strip()
+    provider = post.get("provider", "bonsai")
+    use_local = (provider == "local")
+    hf_token = request.form.get("hf_token", "").strip() or os.environ.get("HF_TOKEN", "")
+    model_name = request.form.get("model_name", "deepgrove/Bonsai").strip()
 
     before_score = post["seo_score"]
     try:
@@ -188,7 +191,12 @@ def optimize(post_id):
         flash(f"Auto-optimize failed: {e}", "error")
         return redirect(url_for("post_detail", post_id=post_id))
 
+    kw_list = [k.strip() for k in post.get("keywords", "").split(",") if k.strip()]
     paragraph_warnings = engine.validate_paragraph_length(data["content_markdown"])
+    problem_words = engine.extract_problem_words(
+        data["content_markdown"], target_keywords=kw_list, title=data["title"]
+    )
+
     post["title"] = data["title"]
     post["meta_description"] = data["meta_description"]
     post["slug"] = data["slug"]
@@ -196,13 +204,14 @@ def optimize(post_id):
     post["word_count"] = new_word_count
     post["seo_score"] = new_score
     post["seo_notes"] = new_notes + paragraph_warnings
+    post["problem_words"] = problem_words
 
     try:
         engine.save_post_update(post)
     except Exception:
         app.logger.exception("Failed to persist auto-optimize result")
 
-    flash(f"Auto-optimized: SEO score {before_score} → {new_score}/100.", "success")
+    flash(f"Auto-optimized successfully! SEO Score improved: {before_score} → {new_score}/100.", "success")
     return redirect(url_for("post_detail", post_id=post_id))
 
 
@@ -231,11 +240,24 @@ def publish(post_id):
     try:
         engine.save_post_update(post)
     except Exception:
-        app.logger.exception("Failed to persist publish status to the database")
-    flash(f"Published: {published_url}", "success")
+        app.logger.exception("Failed to persist publish status")
+    flash(f"Published successfully! URL: {published_url}", "success")
+    return redirect(url_for("post_detail", post_id=post_id))
 
-    # optional: auto-post to social right after publishing
+
+@app.route("/posts/<int:post_id>/social-post", methods=["POST"])
+def social_post(post_id):
+    """Auto-posts or simulates auto-posting to multiple social media channels."""
+    post = next((p for p in engine.POSTS if p["id"] == post_id), None)
+    if not post:
+        flash("Post not found.", "error")
+        return redirect(url_for("posts"))
+
+    is_simulate = bool(request.form.get("simulate_mode"))
+    url_to_share = post.get("published_url") or "https://content-desk.onrender.com"
+
     social_config = {
+        "simulate": is_simulate,
         "x": {
             "enabled": bool(request.form.get("x_enabled")),
             "api_key": request.form.get("x_api_key", ""),
@@ -254,24 +276,27 @@ def publish(post_id):
             "page_access_token": request.form.get("fb_token", ""),
         },
     }
-    if any(c.get("enabled") for c in social_config.values()):
-        caption = f"{post['title']} — {post['meta_description']}"
-        try:
-            social_results = engine.autopost_to_social(caption, published_url, social_config)
-            post["social_results"] = social_results
-            engine.save_post_update(post)
-            flash(f"Social posting results: {social_results}", "info")
-        except Exception as e:
-            app.logger.exception("Social auto-posting failed")
-            flash(f"Published, but social posting failed: {e}", "error")
+
+    if not any(c.get("enabled") for c in [social_config["x"], social_config["linkedin"], social_config["facebook"]]):
+        flash("Please select at least one social media platform to post.", "error")
+        return redirect(url_for("post_detail", post_id=post_id))
+
+    caption = f"{post['title']} — {post['meta_description']}"
+    try:
+        results = engine.autopost_to_social(caption, url_to_share, social_config)
+        post["social_results"] = results
+        engine.save_post_update(post)
+        mode_text = "Simulated Social Post" if is_simulate else "Live Social Post"
+        flash(f"{mode_text} Complete! Check results below.", "success")
+    except Exception as e:
+        app.logger.exception("Social posting error")
+        flash(f"Social posting failed: {e}", "error")
 
     return redirect(url_for("post_detail", post_id=post_id))
 
 
 @app.route("/export-audit.csv")
 def export_audit_csv():
-    """Downloads the most recent audit as a CSV — handy for sharing results
-    outside the app or importing into a spreadsheet."""
     import csv
     import io
 
@@ -301,8 +326,6 @@ def not_found(e):
 
 @app.errorhandler(500)
 def server_error(e):
-    # Logs the real traceback to stdout/stderr — visible in Render's
-    # Logs tab — instead of only showing the generic error page.
     app.logger.exception("Unhandled server error")
     return render_template("500.html"), 500
 
@@ -317,10 +340,7 @@ def api_status():
 
 
 if __name__ == "__main__":
-    os.makedirs("posts", exist_ok=True)
     port = int(os.environ.get("PORT", 5000))
     debug_mode = os.environ.get("FLASK_DEBUG", "true").lower() == "true"
-    # host 0.0.0.0 so it's reachable when deployed (Render/Railway/etc. route
-    # traffic to the container's public port); locally this still works fine
-    # at http://127.0.0.1:<port>.
     app.run(debug=debug_mode, host="0.0.0.0", port=port)
+
