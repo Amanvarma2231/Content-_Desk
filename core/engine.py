@@ -47,7 +47,9 @@ HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-    )
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
 }
 
 STOPWORDS = set(
@@ -258,11 +260,11 @@ def html_to_markdown(html_fragment, base_url=""):
                 parts.append(child.get_text(" ", strip=True))
         return re.sub(r"\s+", " ", "".join(parts)).strip()
 
-    for el in root.find_all(["h1", "h2", "h3", "h4", "p", "ul", "ol", "blockquote"]):
+    for el in root.find_all(["h1", "h2", "h3", "h4", "h5", "h6", "p", "ul", "ol", "blockquote"]):
         # Avoid double-processing nested paragraphs inside list items/blockquotes
         if el.name == "p" and el.find_parent(["li", "blockquote"]):
             continue
-        if el.name in ("h1", "h2", "h3", "h4"):
+        if el.name in ("h1", "h2", "h3", "h4", "h5", "h6"):
             text = re.sub(r"\s+", " ", el.get_text(" ", strip=True)).strip()
             if not text or text in seen_lines:
                 continue

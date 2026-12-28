@@ -301,6 +301,11 @@
             <a href="{{ url_for('audit_page_detail', page_id=r.id) }}" class="btn btn-outline text-xs py-1.5 px-3 w-full">
               <i class="fa-solid fa-sliders"></i> {{ 'View Diff & Sync' if r.optimized_markdown or r.redirect_rule else 'Open Studio' }}
             </a>
+            {% if r.optimized_markdown %}
+            <a href="{{ url_for('audit_page_download_html', page_id=r.id) }}" class="btn btn-outline text-xs py-1.5 px-3 w-full text-indigo-700 border-indigo-200 hover:bg-indigo-50">
+              <i class="fa-solid fa-download"></i> Download .html
+            </a>
+            {% endif %}
           </div>
         </td>
       </tr>
