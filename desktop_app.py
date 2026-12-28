@@ -173,6 +173,8 @@ class ContentDeskApp(tk.Tk):
             content_markdown=page.get("optimized_markdown") or page.get("original_markdown", ""),
             hf_token=self.hf_token_var.get().strip(),
             site_links=site_links,
+            trending_keywords=page.get("trending_keywords"),
+            use_trends=True,
         )
         page["optimized_title"] = opt_data["title"]
         page["optimized_meta"] = opt_data["meta_description"]
@@ -180,6 +182,7 @@ class ContentDeskApp(tk.Tk):
         page["optimized_markdown"] = opt_data["content_markdown"]
         page["optimized_word_count"] = new_wc
         page["optimized_score"] = new_score
+        page["trending_keywords"] = opt_data.get("trending_keywords", [])
         page["pruning_status"] = "optimized"
         if page.get("id"):
             engine.update_audit_page(
@@ -191,6 +194,7 @@ class ContentDeskApp(tk.Tk):
                 optimized_word_count=new_wc,
                 optimized_score=new_score,
                 optimized_notes=new_notes,
+                trending_keywords=page["trending_keywords"],
                 pruning_status="optimized",
             )
         self._refresh_audit_tree()
@@ -198,6 +202,7 @@ class ContentDeskApp(tk.Tk):
         self.audit_preview.delete("1.0", tk.END)
         self.audit_preview.insert(tk.END, f"OPTIMIZED TITLE: {opt_data['title']}\n")
         self.audit_preview.insert(tk.END, f"OPTIMIZED META:  {opt_data['meta_description']}\n")
+        self.audit_preview.insert(tk.END, f"SEO TRENDS USED: {', '.join(page['trending_keywords'])}\n")
         self.audit_preview.insert(tk.END, "CHANGES: " + "; ".join(changes) + "\n\n")
         self.audit_preview.insert(tk.END, opt_data["content_markdown"])
 

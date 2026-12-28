@@ -93,9 +93,14 @@ CREATE TABLE IF NOT EXISTS audit_pages (
     wp_item_id INTEGER DEFAULT 0,
     wp_item_type TEXT DEFAULT '',
     linked_post_id INTEGER DEFAULT 0,
+    trending_keywords TEXT DEFAULT '[]',
     updated_at TEXT DEFAULT ''
 );
 """
+
+_AUDIT_EXTRA_COLUMNS = {
+    "trending_keywords": "TEXT DEFAULT '[]'",
+}
 
 _POST_EXTRA_COLUMNS = {
     "keywords": "TEXT DEFAULT ''",
@@ -128,6 +133,12 @@ def init_db():
         for col, col_def in _POST_EXTRA_COLUMNS.items():
             if col not in existing_cols:
                 conn.execute(f"ALTER TABLE posts ADD COLUMN {col} {col_def}")
+        existing_audit_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(audit_pages)").fetchall()
+        }
+        for col, col_def in _AUDIT_EXTRA_COLUMNS.items():
+            if col not in existing_audit_cols:
+                conn.execute(f"ALTER TABLE audit_pages ADD COLUMN {col} {col_def}")
 
 
 def _safe_json_loads(val, default):
@@ -154,6 +165,7 @@ def _row_to_audit_page(row):
     item["seo_notes"] = _safe_json_loads(item.get("seo_notes"), [])
     item["optimized_notes"] = _safe_json_loads(item.get("optimized_notes"), [])
     item["problem_words"] = _safe_json_loads(item.get("problem_words"), {})
+    item["trending_keywords"] = _safe_json_loads(item.get("trending_keywords"), [])
     return item
 
 
@@ -239,8 +251,8 @@ def save_audit_run(root_url, pages, source_type="crawl", created_at=""):
                    (run_id, url, title, meta_description, word_count, seo_score,
                     action, confidence, reasoning, seo_notes, problem_words,
                     original_markdown, duplicate_of_url, pruning_status,
-                    wp_item_id, wp_item_type, updated_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    wp_item_id, wp_item_type, trending_keywords, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     run_id, p.get("url", ""), p.get("title", ""),
                     p.get("meta_description", ""), p.get("word_count", 0),
@@ -253,6 +265,7 @@ def save_audit_run(root_url, pages, source_type="crawl", created_at=""):
                     p.get("pruning_status", "pending"),
                     p.get("wp_item_id", 0) or 0,
                     p.get("wp_item_type", ""),
+                    json.dumps(p.get("trending_keywords", [])),
                     created_at,
                 ),
             )
@@ -294,7 +307,7 @@ def get_audit_pages_for_run(run_id):
 def update_audit_page(page_id, **fields):
     if not fields:
         return
-    for key in ("seo_notes", "optimized_notes", "problem_words"):
+    for key in ("seo_notes", "optimized_notes", "problem_words", "trending_keywords"):
         if key in fields:
             fields[key] = json.dumps(fields[key])
     set_clause = ", ".join(f"{k} = ?" for k in fields)

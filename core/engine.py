@@ -490,6 +490,231 @@ def extract_problem_words(body_text, target_keywords=None, title=""):
     }
 
 
+_TREND_CACHE = {}
+
+
+def fetch_seo_trends(topic_or_title, seed_keywords=None, limit=6, timeout=3):
+    """Fetches live SEO trend keyword suggestions via Google & DuckDuckGo autocomplete,
+    with deterministic long-tail trend fallback when offline or rate-limited."""
+    seeds = []
+    if seed_keywords:
+        if isinstance(seed_keywords, str):
+            seeds.extend([k.strip() for k in seed_keywords.split(",") if k.strip()])
+        else:
+            seeds.extend([str(k).strip() for k in seed_keywords if str(k).strip()])
+    if not seeds and topic_or_title:
+        top = extract_top_keywords(topic_or_title, topic_or_title, limit=2)
+        if top:
+            seeds.append(" ".join(top))
+    base_seed = re.sub(r"[^a-zA-Z0-9\s-]", " ", (seeds[0] if seeds else (topic_or_title or "website seo"))).strip()
+    base_seed = re.sub(r"\s+", " ", base_seed).lower()[:60] or "website seo"
+
+    cache_key = (base_seed, limit)
+    if cache_key in _TREND_CACHE:
+        return dict(_TREND_CACHE[cache_key])
+
+    live_hits = []
+    # 1. Google Autocomplete (free, real-time search trends)
+    try:
+        resp = requests.get(
+            "https://suggestqueries.google.com/complete/search",
+            params={"client": "firefox", "q": base_seed},
+            headers=HEADERS,
+            timeout=timeout,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, list) and len(data) > 1 and isinstance(data[1], list):
+                for item in data[1]:
+                    q = str(item).strip()
+                    if q and q.lower() != base_seed and q not in live_hits:
+                        live_hits.append(q)
+    except Exception:
+        pass
+
+    # 2. DuckDuckGo Autocomplete fallback if needed
+    if len(live_hits) < limit:
+        try:
+            resp = requests.get(
+                "https://ac.duckduckgo.com/ac/",
+                params={"q": base_seed, "type": "list"},
+                headers=HEADERS,
+                timeout=timeout,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                if isinstance(data, list) and len(data) > 1 and isinstance(data[1], list):
+                    for item in data[1]:
+                        q = str(item).strip()
+                        if q and q.lower() != base_seed and q not in live_hits:
+                            live_hits.append(q)
+        except Exception:
+            pass
+
+    source = "live" if live_hits else "trend-model"
+    year = datetime.now().year
+    fallback_candidates = [
+        f"{base_seed} best practices {year}",
+        f"{base_seed} guide",
+        f"how to improve {base_seed}",
+        f"{base_seed} checklist",
+        f"{base_seed} examples",
+        f"{base_seed} strategy",
+    ]
+    for cand in fallback_candidates:
+        if len(live_hits) >= limit:
+            break
+        if cand not in live_hits:
+            live_hits.append(cand)
+
+    result = {
+        "source": source,
+        "seed": base_seed,
+        "keywords": live_hits[:limit],
+    }
+    _TREND_CACHE[cache_key] = dict(result)
+    return result
+
+
+def build_issue_suggestions(page_or_signals, trending_keywords=None):
+    """Maps detected SEO signals/notes into concrete Issue -> Suggested Fix pairs."""
+    title = page_or_signals.get("title", "") or ""
+    meta = page_or_signals.get("meta_description", "") or ""
+    wc = page_or_signals.get("word_count", 0) or 0
+    notes = page_or_signals.get("seo_notes", []) or []
+    pw = page_or_signals.get("problem_words", {}) or {}
+    trends = trending_keywords if trending_keywords is not None else (page_or_signals.get("trending_keywords") or [])
+
+    suggestions = []
+    notes_joined = " | ".join(notes).lower()
+
+    if not title:
+        suggestions.append({
+            "code": "title_missing",
+            "severity": "high",
+            "issue": "Missing <title> tag",
+            "suggestion": "Add a descriptive 35-60 character SEO title containing your primary topic keyword.",
+            "auto_fixable": True,
+        })
+    elif not (30 <= len(title) <= 60):
+        suggestions.append({
+            "code": "title_length",
+            "severity": "medium",
+            "issue": f"Title length is {len(title)} chars (ideal 30-60)",
+            "suggestion": "Rewrite title to 35-60 characters with the main keyword near the front for higher CTR.",
+            "auto_fixable": True,
+        })
+
+    if not meta:
+        suggestions.append({
+            "code": "meta_missing",
+            "severity": "high",
+            "issue": "Missing meta description",
+            "suggestion": "Write a 125-158 character summary explaining the page value with a target keyword.",
+            "auto_fixable": True,
+        })
+    elif not (120 <= len(meta) <= 160):
+        suggestions.append({
+            "code": "meta_length",
+            "severity": "medium",
+            "issue": f"Meta description is {len(meta)} chars (ideal 120-160)",
+            "suggestion": "Tighten or expand meta description to 125-158 characters to prevent search snippet truncation.",
+            "auto_fixable": True,
+        })
+
+    if "no h1" in notes_joined:
+        suggestions.append({
+            "code": "h1_missing",
+            "severity": "high",
+            "issue": "No H1 heading found",
+            "suggestion": "Add a single clear # H1 headline matching search intent and structure subtopics with ## H2.",
+            "auto_fixable": True,
+        })
+    elif "more than one h1" in notes_joined:
+        suggestions.append({
+            "code": "h1_multiple",
+            "severity": "medium",
+            "issue": "Multiple H1 headings detected",
+            "suggestion": "Keep one primary H1 and convert extra H1 headings into H2 subheadings.",
+            "auto_fixable": True,
+        })
+
+    if wc < 300:
+        suggestions.append({
+            "code": "thin_content",
+            "severity": "high",
+            "issue": f"Thin content ({wc} words)",
+            "suggestion": "Expand body to 600+ words with substantive paragraphs (>=4 sentences each), bullet points, or consolidate into a stronger page.",
+            "auto_fixable": True,
+        })
+    elif wc < 600:
+        suggestions.append({
+            "code": "short_content",
+            "severity": "medium",
+            "issue": f"Short content ({wc} words, recommended 600+)",
+            "suggestion": "Add deeper explanations, practical examples, and trending subtopic headings to surpass 600 words.",
+            "auto_fixable": True,
+        })
+
+    if "missing alt text" in notes_joined:
+        suggestions.append({
+            "code": "image_alt",
+            "severity": "medium",
+            "issue": "Images missing descriptive alt text",
+            "suggestion": "Add descriptive alt attributes containing relevant topic context to every image.",
+            "auto_fixable": True,
+        })
+
+    if "no internal links" in notes_joined:
+        suggestions.append({
+            "code": "internal_links",
+            "severity": "medium",
+            "issue": "Zero internal links found",
+            "suggestion": "Add 2+ contextual internal links pointing to related guides on the same website.",
+            "auto_fixable": True,
+        })
+
+    if "canonical" in notes_joined:
+        suggestions.append({
+            "code": "canonical",
+            "severity": "low",
+            "issue": "Canonical tag missing or duplicated",
+            "suggestion": "Include one self-referencing <link rel=\"canonical\"> tag in the page head.",
+            "auto_fixable": True,
+        })
+
+    if pw.get("missing_keywords") or pw.get("title_not_in_body"):
+        terms = list(dict.fromkeys((pw.get("missing_keywords") or []) + (pw.get("title_not_in_body") or [])))[:4]
+        suggestions.append({
+            "code": "missing_keywords",
+            "severity": "medium",
+            "issue": f"Keywords under-represented in body: {', '.join(terms)}",
+            "suggestion": f"Naturally weave '{', '.join(terms)}' into subheadings and supporting paragraphs.",
+            "auto_fixable": True,
+        })
+
+    if pw.get("overused"):
+        terms = [w for w, _c in pw["overused"][:3]]
+        suggestions.append({
+            "code": "overused_words",
+            "severity": "low",
+            "issue": f"Repetitive/overused terms: {', '.join(terms)}",
+            "suggestion": "Prune repetitive phrasing and swap excess occurrences with natural synonyms.",
+            "auto_fixable": True,
+        })
+
+    if trends:
+        suggestions.append({
+            "code": "seo_trends",
+            "severity": "medium",
+            "issue": f"SEO Trend Opportunity ({len(trends)} live queries)",
+            "suggestion": f"Align page copy with trending searches: {', '.join(trends[:3])}.",
+            "auto_fixable": True,
+        })
+
+    return suggestions
+
+
 # ======================================================================
 # CONTENT PRUNING (crawl + classify: Keep / Refresh / Consolidate / Remove)
 # ======================================================================
@@ -742,7 +967,14 @@ def _analyze_crawled_pages(page_records, dup_threshold=0.70, prune_min=300, upda
             target_keywords=inferred_kws,
             title=signals.get("title", ""),
         )
-        results.append({
+        trend_info = fetch_seo_trends(
+            signals.get("title", "") or signals["url"],
+            seed_keywords=inferred_kws,
+            limit=5,
+            timeout=2,
+        )
+        trending_kws = trend_info.get("keywords", [])
+        page_entry = {
             "url": signals["url"],
             "title": signals.get("title", ""),
             "meta_description": signals.get("meta_description", ""),
@@ -753,13 +985,97 @@ def _analyze_crawled_pages(page_records, dup_threshold=0.70, prune_min=300, upda
             "reasoning": reasoning,
             "seo_notes": signals.get("seo_notes", []),
             "problem_words": problem_words,
+            "trending_keywords": trending_kws,
             "original_markdown": signals.get("original_markdown", ""),
             "duplicate_of_url": dup_info[0] if dup_info else "",
             "pruning_status": "pending",
             "wp_item_id": signals.get("wp_item_id", 0),
             "wp_item_type": signals.get("wp_item_type", ""),
-        })
+        }
+        results.append(page_entry)
     return results
+
+
+# ======================================================================
+# UNIVERSAL WEBSITE CORRECTION (FULL HTML EXPORT + CUSTOM WEBHOOK PUSH)
+# ======================================================================
+
+def build_corrected_full_html(page_url, title, meta_description, content_markdown, slug=""):
+    """Builds a complete, SEO-corrected standalone HTML5 page (title, meta, canonical,
+    OpenGraph, JSON-LD Article schema, and semantic body) ready for any website."""
+    from html import escape as _esc
+
+    safe_title = _esc(title or "Optimized Page", quote=True)
+    safe_meta = _esc(meta_description or "", quote=True)
+    safe_url = _esc(page_url or "", quote=True)
+    body_html = _markdown_to_html(content_markdown or "")
+    ld_json = json.dumps({
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": title or "Optimized Page",
+        "description": meta_description or "",
+        "url": page_url or "",
+    }, ensure_ascii=False)
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{safe_title}</title>
+  <meta name="description" content="{safe_meta}">
+  {f'<link rel="canonical" href="{safe_url}">' if safe_url else ''}
+  <meta property="og:title" content="{safe_title}">
+  <meta property="og:description" content="{safe_meta}">
+  <meta property="og:type" content="article">
+  {f'<meta property="og:url" content="{safe_url}">' if safe_url else ''}
+  <script type="application/ld+json">{ld_json}</script>
+  <style>
+    body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 1.7; max-width: 820px; margin: 2rem auto; padding: 0 1.25rem; color: #0f172a; }}
+    h1 {{ font-size: 2rem; line-height: 1.25; margin-bottom: 1rem; }}
+    h2 {{ font-size: 1.4rem; margin-top: 2rem; color: #1e293b; }}
+    p {{ margin-bottom: 1.15rem; color: #334155; }}
+    ul, ol {{ padding-left: 1.4rem; margin-bottom: 1.25rem; }}
+    a {{ color: #2563eb; }}
+  </style>
+</head>
+<body>
+<main>
+{body_html}
+</main>
+</body>
+</html>"""
+
+
+def push_to_universal_webhook(webhook_url, payload, auth_header="", simulate=False, timeout=15):
+    """Pushes corrected SEO content + metadata to any custom CMS / Zapier / Make / Next.js /
+    Shopify / Wix webhook endpoint (or simulates delivery for safe testing)."""
+    if simulate:
+        return {
+            "status": "simulated",
+            "http_status": 200,
+            "webhook_url": webhook_url or "https://webhook.example.com/content-desk-sync",
+            "delivered_keys": sorted(payload.keys()),
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+
+    if not webhook_url or not webhook_url.startswith(("http://", "https://")):
+        raise RuntimeError("Enter a valid http:// or https:// webhook/API endpoint URL.")
+
+    headers = {"Content-Type": "application/json", "User-Agent": HEADERS["User-Agent"]}
+    if auth_header:
+        val = auth_header.strip()
+        headers["Authorization"] = val if val.lower().startswith(("bearer ", "basic ", "token ")) else f"Bearer {val}"
+
+    resp = requests.post(webhook_url.strip(), json=payload, headers=headers, timeout=timeout)
+    resp.raise_for_status()
+    return {
+        "status": "delivered",
+        "http_status": resp.status_code,
+        "webhook_url": webhook_url.strip(),
+        "response_preview": (resp.text or "")[:200],
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
 
 
 def audit_site(root_url, max_pages=25, prune_min=300, update_min=600, dup_threshold=0.70):
@@ -1491,6 +1807,7 @@ def _deterministic_optimize_content(
     keywords="",
     issues=None,
     site_links=None,
+    trending_keywords=None,
 ):
     """Genuinely transforms and optimizes existing content in place:
     fixes title/meta, normalizes H1/H2, prunes filler/duplicates, reduces overused
@@ -1655,6 +1972,24 @@ def _deterministic_optimize_content(
         )
         changes.append(f"Integrated missing terms ({kw_phrase})")
 
+    # 7b. Align page copy with live SEO trend queries if provided
+    trend_list = [t.strip() for t in (trending_keywords or []) if t and t.strip()]
+    missing_trends = [t for t in trend_list if t.lower() not in current_md.lower()][:4]
+    if missing_trends:
+        trend_bullets = "\n".join(
+            f"- **{t.title()}:** Address real reader questions around *{t}* with clear examples and direct answers."
+            for t in missing_trends
+        )
+        expanded_blocks.append(
+            f"## Trending Topics & Search Intent around {primary_kw.title()}\n\n"
+            f"Search interest around {primary_kw} increasingly centers on practical answers to high-intent questions. "
+            f"Covering these trending queries directly ensures this page matches what visitors are actively looking for right now. "
+            f"Each subtopic below connects core fundamentals with current reader demand for stronger organic visibility. "
+            f"Reviewing these focus areas keeps {opt_title} relevant as search patterns evolve.\n\n"
+            f"{trend_bullets}"
+        )
+        changes.append(f"Aligned with {len(missing_trends)} SEO trend query(s): {', '.join(missing_trends[:2])}")
+
     current_md = "\n\n".join(expanded_blocks)
     words_now = len(re.findall(r"[A-Za-z']+", re.sub(r"[#*_`>\[\]()!-]", " ", current_md)))
 
@@ -1744,16 +2079,25 @@ def optimize_existing_content(
     model_name="deepgrove/Bonsai",
     use_local=False,
     site_links=None,
+    trending_keywords=None,
+    use_trends=True,
 ):
-    """Optimizes & prunes existing page/post content and returns:
+    """Optimizes & prunes existing page/post content (with live SEO trend alignment) and returns:
     (data_dict, before_score, after_score, new_notes, new_word_count, diff_lines, changes_made)."""
     kw_list = [k.strip() for k in (keywords or "").split(",") if k.strip()]
     if not kw_list:
         plain = re.sub(r"[#*_`>\[\]()!-]", " ", content_markdown or "")
         kw_list = extract_top_keywords(plain, title=title, limit=3)
 
+    resolved_trends = list(trending_keywords or [])
+    if use_trends and not resolved_trends:
+        trend_res = fetch_seo_trends(title or "", seed_keywords=kw_list, limit=5, timeout=2)
+        resolved_trends = trend_res.get("keywords", [])
+
     before_score, before_notes, before_wc = analyze_text(title, meta_description, content_markdown, kw_list)
     issues_text = "; ".join(before_notes) if before_notes else "general SEO & readability polish"
+    if resolved_trends:
+        issues_text += f"; weave in trending SEO queries: {', '.join(resolved_trends[:4])}"
 
     llm_data = None
     messages = [
@@ -1818,7 +2162,9 @@ def optimize_existing_content(
         keywords=", ".join(kw_list),
         issues=before_notes,
         site_links=site_links,
+        trending_keywords=resolved_trends if use_trends else [],
     )
+    opt_data["trending_keywords"] = resolved_trends
     changes_made = [f"Engine: {source_label}"] + opt_data.pop("changes_made", [])
 
     new_score, new_notes, new_wc = analyze_text(
@@ -2110,3 +2456,85 @@ def autopost_to_social(text, url_to_share, config):
                 results["facebook"] = f"error: {e}"
 
     return results
+
+
+# ======================================================================
+# UNIVERSAL WEBSITE CORRECTION (FULL HTML EXPORT + CUSTOM WEBHOOK PUSH)
+# ======================================================================
+
+def build_corrected_full_html(page_url, title, meta_description, content_markdown, slug=""):
+    """Builds a complete, SEO-corrected standalone HTML5 page (title, meta, canonical,
+    OpenGraph, JSON-LD Article schema, and semantic body) ready for any website."""
+    from html import escape as _esc
+
+    safe_title = _esc(title or "Optimized Page", quote=True)
+    safe_meta = _esc(meta_description or "", quote=True)
+    safe_url = _esc(page_url or "", quote=True)
+    body_html = _markdown_to_html(content_markdown or "")
+    ld_json = json.dumps({
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": title or "Optimized Page",
+        "description": meta_description or "",
+        "url": page_url or "",
+    }, ensure_ascii=False)
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{safe_title}</title>
+  <meta name="description" content="{safe_meta}">
+  {f'<link rel="canonical" href="{safe_url}">' if safe_url else ''}
+  <meta property="og:title" content="{safe_title}">
+  <meta property="og:description" content="{safe_meta}">
+  <meta property="og:type" content="article">
+  {f'<meta property="og:url" content="{safe_url}">' if safe_url else ''}
+  <script type="application/ld+json">{ld_json}</script>
+  <style>
+    body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 1.7; max-width: 820px; margin: 2rem auto; padding: 0 1.25rem; color: #0f172a; }}
+    h1 {{ font-size: 2rem; line-height: 1.25; margin-bottom: 1rem; }}
+    h2 {{ font-size: 1.4rem; margin-top: 2rem; color: #1e293b; }}
+    p {{ margin-bottom: 1.15rem; color: #334155; }}
+    ul, ol {{ padding-left: 1.4rem; margin-bottom: 1.25rem; }}
+    a {{ color: #2563eb; }}
+  </style>
+</head>
+<body>
+<main>
+{body_html}
+</main>
+</body>
+</html>"""
+
+
+def push_to_universal_webhook(webhook_url, payload, auth_header="", simulate=False, timeout=15):
+    """Pushes corrected SEO content + metadata to any custom CMS / Zapier / Make / Next.js /
+    Shopify / Wix webhook endpoint (or simulates delivery for safe testing)."""
+    if simulate:
+        return {
+            "status": "simulated",
+            "http_status": 200,
+            "webhook_url": webhook_url or "https://webhook.example.com/content-desk-sync",
+            "delivered_keys": sorted(payload.keys()),
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+
+    if not webhook_url or not webhook_url.startswith(("http://", "https://")):
+        raise RuntimeError("Enter a valid http:// or https:// webhook/API endpoint URL.")
+
+    headers = {"Content-Type": "application/json", "User-Agent": HEADERS["User-Agent"]}
+    if auth_header:
+        val = auth_header.strip()
+        headers["Authorization"] = val if val.lower().startswith(("bearer ", "basic ", "token ")) else f"Bearer {val}"
+
+    resp = requests.post(webhook_url.strip(), json=payload, headers=headers, timeout=timeout)
+    resp.raise_for_status()
+    return {
+        "status": "delivered",
+        "http_status": resp.status_code,
+        "webhook_url": webhook_url.strip(),
+        "response_preview": (resp.text or "")[:200],
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }

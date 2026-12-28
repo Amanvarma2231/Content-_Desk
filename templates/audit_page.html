@@ -17,6 +17,9 @@
   </div>
 
   <div class="flex flex-wrap items-center gap-2">
+    <a href="{{ url_for('audit_page_download_html', page_id=page.id) }}" class="btn btn-outline text-xs py-2 px-3">
+      <i class="fa-solid fa-file-code text-indigo-600"></i> Download Corrected .html
+    </a>
     <form method="post" action="{{ url_for('audit_page_to_post', page_id=page.id) }}" class="m-0">
       <button type="submit" class="btn btn-outline text-xs py-2 px-3">
         <i class="fa-solid fa-newspaper text-emerald-600"></i> Save to Posts Ledger
@@ -139,9 +142,14 @@
         {% endif %}
       </div>
 
-      <!-- Tab 3: Wix / CMS Copy-Ready HTML -->
+      <!-- Tab 3: Universal HTML / Wix / Static Site Export -->
       <div id="tab-html" class="hidden space-y-4">
-        <p class="text-xs text-slate-600">Using <strong>Wix</strong> or another hosted builder? Copy the optimized SEO title, meta description, and clean HTML below directly into your page editor.</p>
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/70 border border-indigo-200 rounded-xl p-3">
+          <p class="text-xs text-indigo-950 m-0">Works on <strong>ANY website</strong> (Wix, Shopify, Static HTML, Webflow, Custom). Download the complete corrected HTML5 page or copy the body below.</p>
+          <a href="{{ url_for('audit_page_download_html', page_id=page.id) }}" class="btn btn-primary text-xs py-1.5 px-3">
+            <i class="fa-solid fa-download"></i> Download Full Corrected .html
+          </a>
+        </div>
         <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-2">
           <div><strong>Title Tag:</strong> <code>{{ opt_title }}</code></div>
           <div><strong>Meta Description:</strong> <code>{{ opt_meta }}</code></div>
@@ -160,17 +168,73 @@
         </div>
       </div>
     </div>
+
+    <!-- Issue-by-Issue Suggest & Auto-Correct Plan -->
+    <div class="card p-6 border-slate-200">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="card-title text-base font-bold text-slate-900 m-0">
+          <i class="fa-solid fa-lightbulb text-amber-500"></i> Issue-by-Issue Suggest &amp; Auto-Correct Plan
+        </div>
+        <form method="post" action="{{ url_for('audit_page_optimize', page_id=page.id) }}" class="m-0">
+          <input type="hidden" name="operation" value="optimize">
+          <input type="hidden" name="use_trends" value="1">
+          <button type="submit" class="btn btn-amber text-xs py-1.5 px-3 font-bold">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Fix All Issues
+          </button>
+        </form>
+      </div>
+      {% if issue_suggestions %}
+      <div class="space-y-2.5">
+        {% for s in issue_suggestions %}
+        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-xs font-bold text-slate-900">{{ s.issue }}</span>
+            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded font-bold {{ 'bg-rose-100 text-rose-700' if s.severity == 'high' else ('bg-amber-100 text-amber-700' if s.severity == 'medium' else 'bg-slate-200 text-slate-700') }}">
+              {{ s.severity }}
+            </span>
+          </div>
+          <div class="text-xs text-emerald-800">
+            <i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i><strong>Suggested Fix:</strong> {{ s.suggestion }}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+        <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
+        All detected SEO &amp; content issues have been corrected! Ready to sync or download.
+      </div>
+      {% endif %}
+    </div>
   </div>
 
   <!-- Right 5 Cols: Optimizer Engine, Consolidation/Pruning, Live WordPress Push -->
   <div class="lg:col-span-5 space-y-6">
 
-    <!-- 1. Run / Re-run Content Optimizer -->
+    <!-- 1. Live SEO Trends & Content Optimizer -->
     <div class="card p-6 border-slate-200">
       <div class="card-title text-base font-bold text-slate-900">
-        <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i> Run Content Optimizer &amp; Pruner
+        <i class="fa-solid fa-arrow-trend-up text-emerald-600"></i> Live SEO Trends &amp; Content Optimizer
       </div>
-      <p class="text-xs text-slate-500 mb-4">Rewrites weak sections, prunes filler/duplicates, fixes H1/meta/title, expands thin paragraphs (&ge;4 sentences), and adds internal links.</p>
+      <p class="text-xs text-slate-500 mb-3">Fetches trending search queries for this topic and rewrites/prunes content to fix every SEO issue.</p>
+
+      <!-- Live SEO Trend Chips & Refresh Form -->
+      <div class="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3 mb-4">
+        <div class="text-[11px] font-bold text-emerald-900 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+          <i class="fa-solid fa-fire text-amber-500"></i> Trending SEO Queries Detected
+        </div>
+        <div class="flex flex-wrap gap-1 mb-2.5">
+          {% for tk in trending_keywords %}
+            <span class="chip chip-success text-[11px]">{{ tk }}</span>
+          {% endfor %}
+        </div>
+        <form method="post" action="{{ url_for('audit_page_refresh_trends', page_id=page.id) }}" class="flex gap-2 m-0">
+          <input type="text" name="trend_topic" placeholder="Custom topic for SEO trends..." class="text-xs py-1.5 px-2.5 bg-white">
+          <button type="submit" class="btn btn-outline text-xs py-1.5 px-3 bg-white shrink-0">
+            <i class="fa-solid fa-rotate"></i> Fetch Trends
+          </button>
+        </form>
+      </div>
 
       <form method="post" action="{{ url_for('audit_page_optimize', page_id=page.id) }}" class="space-y-3">
         <input type="hidden" name="operation" value="optimize">
@@ -178,6 +242,14 @@
           <label for="opt_keywords">Target Keywords (optional)</label>
           <input type="text" id="opt_keywords" name="keywords" placeholder="e.g. content pruning, on-page seo">
         </div>
+        <div class="field">
+          <label for="opt_trends">SEO Trend Keywords to Weave In</label>
+          <input type="text" id="opt_trends" name="trending_keywords" value="{{ trending_keywords|join(', ') }}" placeholder="Auto-fetched trending queries">
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+          <input type="checkbox" name="use_trends" value="1" checked class="w-4 h-4 rounded text-emerald-600">
+          Optimize content &amp; headings using Live SEO Trends
+        </label>
         <div class="grid grid-cols-2 gap-2">
           <div class="field">
             <label for="opt_tone">Tone</label>
@@ -193,7 +265,7 @@
           </div>
         </div>
         <button type="submit" class="btn btn-amber w-full py-2.5 text-sm font-bold shadow-md">
-          <i class="fa-solid fa-bolt"></i> Optimize &amp; Prune Content Now
+          <i class="fa-solid fa-bolt"></i> Optimize &amp; Prune as per SEO Trends
         </button>
       </form>
 
@@ -266,14 +338,23 @@
       {% endif %}
     </div>
 
-    <!-- 3. Push Live Changes to WordPress -->
+    <!-- 3. Apply Corrections to ANY Website (WordPress + Universal Webhook + Download) -->
     <div class="card p-6 border-slate-200">
       <div class="card-title text-base font-bold text-slate-900">
-        <i class="fa-brands fa-wordpress text-blue-600"></i> Push Live Update / Prune to WordPress
+        <i class="fa-solid fa-cloud-arrow-up text-blue-600"></i> Apply Corrections to Live Website
       </div>
-      <p class="text-xs text-slate-500 mb-3">Directly update the live post/page on WordPress, unpublish it to Draft, or move it to Trash.</p>
+      <p class="text-xs text-slate-500 mb-3">Push directly to WordPress, send via Universal CMS Webhook (Shopify / Webflow / Wix / Custom API), or download corrected HTML.</p>
 
-      <form method="post" action="{{ url_for('audit_page_apply_wp', page_id=page.id) }}" class="space-y-3">
+      <div class="flex gap-2 mb-4">
+        <button type="button" onclick="showSyncMode('wp')" id="sync-btn-wp" class="btn btn-primary text-xs py-1.5 px-3 flex-1">
+          <i class="fa-brands fa-wordpress"></i> WordPress REST
+        </button>
+        <button type="button" onclick="showSyncMode('webhook')" id="sync-btn-webhook" class="btn btn-outline text-xs py-1.5 px-3 flex-1">
+          <i class="fa-solid fa-plug"></i> Any Site Webhook
+        </button>
+      </div>
+
+      <form id="sync-form-wp" method="post" action="{{ url_for('audit_page_apply_wp', page_id=page.id) }}" class="space-y-3">
         <div class="field">
           <label for="wp_url">WordPress Site URL</label>
           <input type="url" id="wp_url" name="wp_url" value="{{ wp_defaults.wp_url }}" placeholder="https://yoursite.com" required>
@@ -304,6 +385,24 @@
           <i class="fa-solid fa-cloud-arrow-up"></i> Apply to Live WordPress
         </button>
       </form>
+
+      <form id="sync-form-webhook" method="post" action="{{ url_for('audit_page_push_webhook', page_id=page.id) }}" class="space-y-3 hidden">
+        <div class="bg-indigo-50/70 border border-indigo-200 rounded-lg p-2.5 flex items-center justify-between text-xs">
+          <span class="font-semibold text-indigo-950">Simulation Mode (Test Sync Payload)</span>
+          <input type="checkbox" name="simulate_webhook" value="1" checked class="w-4 h-4 rounded text-indigo-600">
+        </div>
+        <div class="field">
+          <label for="webhook_url">CMS / Custom Site Webhook URL</label>
+          <input type="url" id="webhook_url" name="webhook_url" placeholder="https://your-site.com/api/seo-sync">
+        </div>
+        <div class="field">
+          <label for="auth_header">API Key / Bearer Token (optional)</label>
+          <input type="password" id="auth_header" name="auth_header" placeholder="Bearer ...">
+        </div>
+        <button type="submit" class="btn btn-accent w-full py-2.5 text-sm font-bold">
+          <i class="fa-solid fa-paper-plane"></i> Push Corrected Content via Webhook
+        </button>
+      </form>
     </div>
 
   </div>
@@ -322,6 +421,20 @@ function showTab(tab) {
       btn.classList.add('btn-outline');
     }
   });
+}
+
+function showSyncMode(mode) {
+  document.getElementById('sync-form-wp').classList.toggle('hidden', mode !== 'wp');
+  document.getElementById('sync-form-webhook').classList.toggle('hidden', mode !== 'webhook');
+  const wpBtn = document.getElementById('sync-btn-wp');
+  const whBtn = document.getElementById('sync-btn-webhook');
+  if (mode === 'wp') {
+    wpBtn.classList.replace('btn-outline', 'btn-primary');
+    whBtn.classList.replace('btn-primary', 'btn-outline');
+  } else {
+    whBtn.classList.replace('btn-outline', 'btn-primary');
+    wpBtn.classList.replace('btn-primary', 'btn-outline');
+  }
 }
 
 function copyText(id, btn) {

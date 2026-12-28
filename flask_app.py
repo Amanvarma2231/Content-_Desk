@@ -110,6 +110,7 @@ def audit():
         counts[r["action"]] = counts.get(r["action"], 0) + 1
         if r.get("pruning_status") in ("optimized", "applied_wp", "consolidated", "removed"):
             counts["OPTIMIZED"] += 1
+        r["suggestions"] = engine.build_issue_suggestions(r)
 
     has_redirects = any(bool(r.get("redirect_rule")) for r in results)
 
@@ -167,6 +168,8 @@ def audit_optimize_all():
                     content_markdown=page.get("original_markdown", ""),
                     hf_token=hf_token,
                     site_links=site_links,
+                    trending_keywords=page.get("trending_keywords"),
+                    use_trends=True,
                 )
                 engine.update_audit_page(
                     page["id"],
@@ -177,6 +180,7 @@ def audit_optimize_all():
                     optimized_word_count=new_wc,
                     optimized_score=new_score,
                     optimized_notes=new_notes,
+                    trending_keywords=opt_data.get("trending_keywords", []),
                     pruning_status="optimized",
                 )
             optimized_count += 1
@@ -231,6 +235,22 @@ def audit_page_detail(page_id):
 
     kw_list = engine.extract_top_keywords(opt_md, opt_title, limit=3)
     after_problem_words = engine.extract_problem_words(opt_md, target_keywords=kw_list, title=opt_title)
+    trending_keywords = page.get("trending_keywords") or engine.fetch_seo_trends(
+        opt_title or page.get("url", ""), seed_keywords=kw_list, limit=6, timeout=2
+    ).get("keywords", [])
+
+    suggestion_input = {
+        "title": opt_title,
+        "meta_description": opt_meta,
+        "word_count": page.get("optimized_word_count") or page.get("word_count", 0),
+        "seo_notes": page.get("optimized_notes") if page.get("optimized_markdown") else page.get("seo_notes", []),
+        "problem_words": after_problem_words if page.get("optimized_markdown") else page.get("problem_words", {}),
+        "trending_keywords": [] if page.get("optimized_markdown") else trending_keywords,
+    }
+    issue_suggestions = engine.build_issue_suggestions(suggestion_input)
+    corrected_full_html = engine.build_corrected_full_html(
+        page.get("url", ""), opt_title, opt_meta, opt_md, slug=page.get("optimized_slug", "")
+    )
 
     wp_defaults = _wp_env_defaults()
     if not wp_defaults["wp_url"]:
@@ -245,9 +265,12 @@ def audit_page_detail(page_id):
         opt_meta=opt_meta,
         opt_md=opt_md,
         opt_html=opt_html,
+        corrected_full_html=corrected_full_html,
         diff_lines=diff_lines,
         redirect_data=redirect_data,
         after_problem_words=after_problem_words,
+        trending_keywords=trending_keywords,
+        issue_suggestions=issue_suggestions,
         run_pages=run_pages,
         wp_defaults=wp_defaults,
         hf_token_default=os.environ.get("HF_TOKEN", ""),
@@ -311,10 +334,13 @@ def audit_page_optimize(page_id):
             )
             return redirect(url_for("audit_page_detail", page_id=target_page["id"]))
 
-    # Default: Optimize & prune this page's content
+    # Default: Optimize & prune this page's content (with SEO Trends if enabled)
     source_md = page.get("optimized_markdown") or page.get("original_markdown") or ""
     source_title = page.get("optimized_title") or page.get("title", "")
     source_meta = page.get("optimized_meta") or page.get("meta_description", "")
+    use_trends = request.form.get("use_trends", "1") != "0"
+    custom_trends_raw = request.form.get("trending_keywords", "").strip()
+    custom_trends = [t.strip() for t in custom_trends_raw.split(",") if t.strip()] if custom_trends_raw else page.get("trending_keywords")
 
     opt_data, before_s, new_score, new_notes, new_wc, _diff, changes = engine.optimize_existing_content(
         title=source_title,
@@ -325,6 +351,8 @@ def audit_page_optimize(page_id):
         hf_token=hf_token,
         model_name=model_name,
         site_links=site_links,
+        trending_keywords=custom_trends,
+        use_trends=use_trends,
     )
 
     engine.update_audit_page(
@@ -336,11 +364,94 @@ def audit_page_optimize(page_id):
         optimized_word_count=new_wc,
         optimized_score=new_score,
         optimized_notes=new_notes,
+        trending_keywords=opt_data.get("trending_keywords", []),
         pruning_status="optimized",
     )
 
     summary = "; ".join(changes[:4])
     flash(f"Content optimized! SEO Score: {page['seo_score']} -> {new_score}/100. ({summary})", "success")
+    return redirect(url_for("audit_page_detail", page_id=page_id))
+
+
+@app.route("/audit/page/<int:page_id>/refresh-trends", methods=["POST"])
+def audit_page_refresh_trends(page_id):
+    page = engine.get_audit_page(page_id)
+    if not page:
+        flash("Audited page not found.", "error")
+        return redirect(url_for("audit"))
+
+    seed_topic = request.form.get("trend_topic", "").strip() or page.get("optimized_title") or page.get("title") or page.get("url", "")
+    trend_res = engine.fetch_seo_trends(seed_topic, limit=6, timeout=3)
+    kws = trend_res.get("keywords", [])
+    engine.update_audit_page(page_id, trending_keywords=kws)
+    flash(f"Fetched {len(kws)} SEO trend query(s) ({trend_res.get('source')}): {', '.join(kws[:4])}", "success")
+    return redirect(url_for("audit_page_detail", page_id=page_id))
+
+
+@app.route("/audit/page/<int:page_id>/download.html")
+def audit_page_download_html(page_id):
+    page = engine.get_audit_page(page_id)
+    if not page:
+        flash("Audited page not found.", "error")
+        return redirect(url_for("audit"))
+
+    title = page.get("optimized_title") or page.get("title", "Optimized Page")
+    meta = page.get("optimized_meta") or page.get("meta_description", "")
+    slug = page.get("optimized_slug") or engine._slugify(title)
+    md = page.get("optimized_markdown") or page.get("original_markdown", "")
+    full_html = engine.build_corrected_full_html(page.get("url", ""), title, meta, md, slug=slug)
+    return Response(
+        full_html,
+        mimetype="text/html",
+        headers={"Content-Disposition": f"attachment; filename={slug or 'corrected-page'}.html"},
+    )
+
+
+@app.route("/audit/page/<int:page_id>/push-webhook", methods=["POST"])
+def audit_page_push_webhook(page_id):
+    page = engine.get_audit_page(page_id)
+    if not page:
+        flash("Audited page not found.", "error")
+        return redirect(url_for("audit"))
+
+    webhook_url = request.form.get("webhook_url", "").strip()
+    auth_header = request.form.get("auth_header", "").strip()
+    simulate = bool(request.form.get("simulate_webhook"))
+
+    title = page.get("optimized_title") or page.get("title", "")
+    meta = page.get("optimized_meta") or page.get("meta_description", "")
+    slug = page.get("optimized_slug") or engine._slugify(title)
+    md = page.get("optimized_markdown") or page.get("original_markdown", "")
+    body_html = engine._markdown_to_html(md)
+    full_html = engine.build_corrected_full_html(page.get("url", ""), title, meta, md, slug=slug)
+
+    payload = {
+        "source": "content_desk",
+        "page_url": page.get("url", ""),
+        "action": page.get("action", "REFRESH"),
+        "seo_score_before": page.get("seo_score", 0),
+        "seo_score_after": page.get("optimized_score") or page.get("seo_score", 0),
+        "title": title,
+        "meta_description": meta,
+        "slug": slug,
+        "content_markdown": md,
+        "content_html": body_html,
+        "corrected_full_html": full_html,
+        "trending_keywords": page.get("trending_keywords", []),
+        "redirect_rule": json.loads(page["redirect_rule"]) if page.get("redirect_rule") else None,
+    }
+
+    try:
+        res = engine.push_to_universal_webhook(webhook_url, payload, auth_header=auth_header, simulate=simulate)
+        if not page.get("pruning_status") or page.get("pruning_status") == "pending":
+            engine.update_audit_page(page_id, pruning_status="synced")
+        flash(
+            f"Universal CMS Sync ({res['status']} · HTTP {res['http_status']}) sent to {res['webhook_url']}!",
+            "success",
+        )
+    except Exception as e:
+        flash(f"Webhook sync failed: {e}", "error")
+
     return redirect(url_for("audit_page_detail", page_id=page_id))
 
 

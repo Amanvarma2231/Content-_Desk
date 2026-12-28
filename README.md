@@ -44,7 +44,10 @@ zero duplicated business rules between the two.
 | 📣 **Social auto-posting** | Share published posts to X (Twitter), LinkedIn, or Facebook Pages (with Simulation Mode for testing) |
 | 💾 **Persistence** | Posts, audits, before/after optimizations, and redirect plans persist in SQLite (`content_desk.db`) |
 | 📤 **CSV export** | Download audit reports and 301 redirect CSVs |
-| 🧪 **Tested** | 46 unit & end-to-end tests covering crawling, optimization, consolidation, WordPress REST sync, persistence, and Flask routes |
+| 📈 **Live SEO Trends Engine** | Fetches real-time Google/DuckDuckGo autocomplete trend queries for every audited page and optimizes headings & body copy around active search demand |
+| 💡 **Suggest & Auto-Correct Plan** | Shows concrete Issue → Recommended Fix cards for every SEO flaw and applies 1-click auto-corrections across any website |
+| 🌐 **Universal Website Sync & Export** | WordPress REST API live update/unpublish/trash, full SEO-corrected `.html` page download (canonical + OpenGraph + JSON-LD), Wix copy-ready HTML, and Universal CMS Webhook push |
+| 🧪 **Tested** | 49 unit & end-to-end tests covering crawling, SEO trends, issue suggestions, optimization, consolidation, WordPress REST sync, universal HTML/webhook export, persistence, and Flask routes |
 | 🖥️ **Two interfaces, one engine** | Flask web dashboard and a Tkinter desktop app, both calling the same `core/engine.py` |
 
 ## Architecture
@@ -127,9 +130,10 @@ Opens a native window with three tabs: Audit & Prune, Generate Blog, Publish.
 python -m unittest discover tests -v
 ```
 
-46 tests, no network required — covers SEO scoring rules, page classification,
-near-duplicate detection, real content optimization & pruning, consolidation,
-WordPress REST API sync, SQLite persistence, and Flask end-to-end routes.
+49 tests, no network required — covers SEO scoring rules, live SEO trend fetching,
+issue suggestions, page classification, near-duplicate detection, real content
+optimization & pruning, consolidation, WordPress REST API sync, universal HTML
+& webhook export, SQLite persistence, and Flask end-to-end routes.
 
 ## What each feature needs
 

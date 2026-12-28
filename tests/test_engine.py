@@ -496,9 +496,22 @@ class TestFlaskEndToEnd(unittest.TestCase):
         # Open Studio for page #1 and optimize + move to Posts Ledger
         studio_resp = self.client.get("/audit/page/1")
         self.assertEqual(studio_resp.status_code, 200)
-        opt_resp = self.client.post("/audit/page/1/optimize", data={"operation": "optimize", "keywords": "site optimization"}, follow_redirects=True)
+        self.assertIn(b"Suggest", studio_resp.data)
+        opt_resp = self.client.post("/audit/page/1/optimize", data={"operation": "optimize", "keywords": "site optimization", "use_trends": "1"}, follow_redirects=True)
         self.assertEqual(opt_resp.status_code, 200)
         self.assertIn(b"Content optimized!", opt_resp.data)
+
+        dl_resp = self.client.get("/audit/page/1/download.html")
+        self.assertEqual(dl_resp.status_code, 200)
+        self.assertIn(b"<link rel=\"canonical\"", dl_resp.data)
+
+        wh_resp = self.client.post("/audit/page/1/push-webhook", data={"simulate_webhook": "1"}, follow_redirects=True)
+        self.assertEqual(wh_resp.status_code, 200)
+        self.assertIn(b"Universal CMS Sync (simulated", wh_resp.data)
+
+        trend_resp = self.client.post("/audit/page/1/refresh-trends", data={"trend_topic": "site optimization"}, follow_redirects=True)
+        self.assertEqual(trend_resp.status_code, 200)
+        self.assertIn(b"SEO trend query(s)", trend_resp.data)
 
         ledger_resp = self.client.post("/audit/page/1/to-post", follow_redirects=True)
         self.assertEqual(ledger_resp.status_code, 200)
@@ -538,6 +551,58 @@ class TestFlaskEndToEnd(unittest.TestCase):
         }, follow_redirects=True)
         self.assertEqual(social_resp.status_code, 200)
         self.assertIn(b"Simulated Social Post Complete!", social_resp.data)
+
+
+class TestSeoTrendsAndUniversalSync(unittest.TestCase):
+    def test_fetch_seo_trends_parses_live_autocomplete_and_falls_back(self):
+        real_get = engine.requests.get
+        engine._TREND_CACHE.clear()
+        try:
+            def fake_get(url, params=None, headers=None, timeout=None):
+                class R:
+                    status_code = 200
+                    def json(self_inner):
+                        return ["coffee brewing", ["coffee brewing temperature", "coffee brewing ratios 2026"]]
+                return R()
+            engine.requests.get = fake_get
+            res = engine.fetch_seo_trends("Coffee Brewing", seed_keywords="coffee brewing", limit=4)
+            self.assertEqual(res["source"], "live")
+            self.assertIn("coffee brewing temperature", res["keywords"])
+            self.assertEqual(len(res["keywords"]), 4)
+        finally:
+            engine.requests.get = real_get
+            engine._TREND_CACHE.clear()
+
+    def test_build_issue_suggestions_provides_concrete_fixes(self):
+        suggestions = engine.build_issue_suggestions({
+            "title": "Hi",
+            "meta_description": "",
+            "word_count": 90,
+            "seo_notes": ["No H1 heading found.", "No internal links found."],
+            "problem_words": {"missing_keywords": ["espresso"]},
+            "trending_keywords": ["espresso guide 2026"],
+        })
+        codes = {s["code"] for s in suggestions}
+        self.assertIn("title_length", codes)
+        self.assertIn("meta_missing", codes)
+        self.assertIn("h1_missing", codes)
+        self.assertIn("thin_content", codes)
+        self.assertIn("seo_trends", codes)
+
+    def test_build_corrected_full_html_and_webhook_simulate(self):
+        html_doc = engine.build_corrected_full_html(
+            "https://mysite.test/coffee",
+            'Best "Coffee" Guide',
+            "Learn coffee extraction & ratios.",
+            "# Best Coffee Guide\n\nDetailed brewing steps.",
+        )
+        self.assertIn('<link rel="canonical" href="https://mysite.test/coffee">', html_doc)
+        self.assertIn('application/ld+json', html_doc)
+        self.assertIn('<h1>Best Coffee Guide</h1>', html_doc)
+
+        sync = engine.push_to_universal_webhook("", {"title": "Best Coffee Guide"}, simulate=True)
+        self.assertEqual(sync["status"], "simulated")
+        self.assertEqual(sync["http_status"], 200)
 
 
 if __name__ == "__main__":
