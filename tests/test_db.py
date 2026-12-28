@@ -15,8 +15,6 @@ from core import db as db_module
 
 class TestDb(unittest.TestCase):
     def setUp(self):
-        # Point the module at a fresh temp file for each test so tests
-        # never interfere with each other or with a real running app.
         self._tmp_dir = tempfile.mkdtemp()
         self._original_path = db_module.DB_PATH
         db_module.DB_PATH = os.path.join(self._tmp_dir, "test.db")
@@ -30,8 +28,11 @@ class TestDb(unittest.TestCase):
             "topic": "Test topic", "source_url": "", "title": "Test Title",
             "meta_description": "A short description.", "slug": "test-title",
             "content_markdown": "# Test Title\n\nSome content.", "word_count": 42,
-            "seo_score": 88, "seo_notes": ["note one"], "status": "draft",
-            "published_url": "", "social_results": {}, "created_at": "2026-08-11 10:00",
+            "seo_score": 88, "seo_notes": ["note one"],
+            "keywords": "seo, pruning", "tone": "informative", "provider": "bonsai",
+            "problem_words": {"missing_keywords": []},
+            "status": "draft", "published_url": "", "social_results": {},
+            "created_at": "2026-08-11 10:00",
         }
 
     def test_insert_and_get_post(self):
@@ -40,6 +41,7 @@ class TestDb(unittest.TestCase):
         stored = db_module.get_post(post_id)
         self.assertEqual(stored["title"], "Test Title")
         self.assertEqual(stored["seo_notes"], ["note one"])
+        self.assertEqual(stored["keywords"], "seo, pruning")
 
     def test_get_all_posts_returns_in_order(self):
         db_module.insert_post(self._sample_post())
@@ -60,6 +62,30 @@ class TestDb(unittest.TestCase):
 
     def test_get_missing_post_returns_none(self):
         self.assertIsNone(db_module.get_post(9999))
+
+    def test_save_and_update_audit_run(self):
+        pages = [{
+            "url": "https://mysite.test/blog",
+            "title": "Blog",
+            "meta_description": "",
+            "word_count": 120,
+            "seo_score": 45,
+            "action": "REFRESH",
+            "confidence": 80,
+            "reasoning": "Thin content",
+            "seo_notes": ["Thin content: only 120 words."],
+            "problem_words": {},
+            "original_markdown": "Short post.",
+        }]
+        run_id, saved = db_module.save_audit_run("https://mysite.test", pages, source_type="crawl", created_at="2026-12-28")
+        self.assertEqual(len(saved), 1)
+        page_id = saved[0]["id"]
+
+        db_module.update_audit_page(page_id, optimized_score=94, pruning_status="optimized")
+        latest_run, latest_pages = db_module.get_latest_audit()
+        self.assertEqual(latest_run["id"], run_id)
+        self.assertEqual(latest_pages[0]["optimized_score"], 94)
+        self.assertEqual(latest_pages[0]["pruning_status"], "optimized")
 
 
 if __name__ == "__main__":

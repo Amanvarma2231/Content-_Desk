@@ -4,20 +4,31 @@
 {% block content %}
 <div class="mb-8">
   <span class="eyebrow-badge">
-    <i class="fa-solid fa-chart-pie"></i> Content Pruning &amp; SEO Engine
+    <i class="fa-solid fa-chart-pie"></i> Content Pruning &amp; Optimization Engine
   </span>
-  <h3 class="text-3xl font-extrabold text-slate-900">Website SEO Audit &amp; Content Pruner</h3>
-  <p class="subhead">Crawl your website to identify underperforming content, calculate precise SEO scores, and list specific problem words hurting search visibility.</p>
+  <h3 class="text-3xl font-extrabold text-slate-900">Website Audit, Content Pruning &amp; Live Optimization</h3>
+  <p class="subhead">Crawl any website (Wix, WordPress, static) or connect via WordPress REST API to audit pages, rewrite &amp; optimize weak content, consolidate duplicates, prune dead pages, and push live updates.</p>
 </div>
 
-<!-- Crawl Input Form -->
+<!-- Crawl / WordPress REST Audit Form -->
 <form method="post" class="card mb-8 border-slate-200">
+  <div class="flex flex-wrap items-center gap-3 mb-4">
+    <label class="inline-flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700">
+      <input type="radio" name="audit_mode" value="crawl" {{ 'checked' if source_type != 'wordpress' }} onchange="toggleAuditMode(this.value)">
+      <i class="fa-solid fa-spider text-indigo-600"></i> Website Crawler (Wix / WordPress / Any Site)
+    </label>
+    <label class="inline-flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700">
+      <input type="radio" name="audit_mode" value="wordpress" {{ 'checked' if source_type == 'wordpress' }} onchange="toggleAuditMode(this.value)">
+      <i class="fa-brands fa-wordpress text-blue-600"></i> WordPress REST API (Direct Fetch &amp; Live Sync)
+    </label>
+  </div>
+
   <div class="field-row">
     <div class="field" style="flex: 4;">
       <label for="root_url" class="flex items-center gap-1.5">
         <i class="fa-solid fa-globe text-slate-400"></i> Website URL
       </label>
-      <input type="url" id="root_url" name="root_url" placeholder="https://example.com" value="{{ root_url }}" required class="shadow-sm">
+      <input type="url" id="root_url" name="root_url" placeholder="https://yoursite.wordpress.com or https://yourname.wixsite.com/site" value="{{ root_url }}" required class="shadow-sm">
     </div>
     <div class="field" style="flex: 1; min-width: 130px;">
       <label for="max_pages" class="flex items-center gap-1.5">
@@ -32,9 +43,26 @@
       </button>
     </div>
   </div>
+
+  <!-- Optional WordPress Credentials (shown in WordPress mode) -->
+  <div id="wp-audit-fields" class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-blue-50/60 border border-blue-200 rounded-xl p-4 mt-2 mb-3" style="display: {{ 'grid' if source_type == 'wordpress' else 'none' }};">
+    <div class="field m-0">
+      <label for="wp_user">WP Username <span class="text-slate-400 font-normal">(optional for public read)</span></label>
+      <input type="text" id="wp_user" name="wp_user" value="{{ wp_defaults.wp_user }}" placeholder="admin">
+    </div>
+    <div class="field m-0">
+      <label for="wp_pass">Application Password <span class="text-slate-400 font-normal">(needed for live edits)</span></label>
+      <input type="password" id="wp_pass" name="wp_pass" value="{{ wp_defaults.wp_pass }}" placeholder="xxxx xxxx xxxx xxxx">
+    </div>
+    <div class="field m-0">
+      <label for="wp_token">WP.com OAuth Token <span class="text-slate-400 font-normal">(for free wordpress.com writes)</span></label>
+      <input type="password" id="wp_token" name="wp_token" placeholder="Optional Bearer token">
+    </div>
+  </div>
+
   <div class="flex items-center gap-2 text-xs text-slate-500 bg-slate-50 p-3 rounded-lg border border-slate-100 mt-2">
     <i class="fa-solid fa-circle-info text-blue-500"></i>
-    <span>Quick test suggestions: Try your site, or test with <a href="#" onclick="document.getElementById('root_url').value='https://trendanalyzer-frontend.onrender.com/analytics'; return false;" class="text-blue-600 font-semibold underline">TrendAnalyzer Analytics URL</a> or <a href="#" onclick="document.getElementById('root_url').value='https://example.com'; return false;" class="text-blue-600 font-semibold underline">example.com</a></span>
+    <span>Quick test: Try your Wix/WordPress URL, or <a href="#" onclick="document.getElementById('root_url').value='https://example.com'; return false;" class="text-blue-600 font-semibold underline">example.com</a>. Crawler automatically reads <code>sitemap.xml</code> for Wix &amp; WordPress sites.</span>
   </div>
 </form>
 
@@ -57,7 +85,7 @@
     </div>
     <div>
       <div class="stat-num text-emerald-700">{{ counts.KEEP }}</div>
-      <div class="stat-label">Keep (Healthy)</div>
+      <div class="stat-label">Keep</div>
     </div>
   </div>
 
@@ -90,13 +118,36 @@
       <div class="stat-label">Remove / Prune</div>
     </div>
   </div>
+
+  <div class="stat-card border-sky-200 bg-sky-50/40">
+    <div class="stat-icon bg-sky-100 text-sky-700">
+      <i class="fa-solid fa-wand-magic-sparkles text-sky-600"></i>
+    </div>
+    <div>
+      <div class="stat-num text-sky-700">{{ counts.OPTIMIZED }}</div>
+      <div class="stat-label">Actioned / Optimized</div>
+    </div>
+  </div>
 </div>
 
-<div class="flex items-center justify-between mb-4">
-  <h4 class="text-lg font-bold text-slate-800 m-0">Detailed Page Audit Findings</h4>
-  <a href="{{ url_for('export_audit_csv') }}" class="btn btn-outline py-1.5 px-4 text-xs font-semibold">
-    <i class="fa-solid fa-file-csv mr-1 text-emerald-600"></i> Export CSV Report
-  </a>
+<!-- Action Bar -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+  <h4 class="text-lg font-bold text-slate-800 m-0">Page Audit &amp; Pruning Execution</h4>
+  <div class="flex flex-wrap items-center gap-2">
+    <form method="post" action="{{ url_for('audit_optimize_all') }}" class="m-0">
+      <button type="submit" class="btn btn-amber py-1.5 px-4 text-xs font-bold shadow-sm">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Optimize &amp; Prune All Weak Pages
+      </button>
+    </form>
+    {% if has_redirects %}
+    <a href="{{ url_for('export_redirects_csv') }}" class="btn btn-outline py-1.5 px-4 text-xs font-semibold">
+      <i class="fa-solid fa-route mr-1 text-indigo-600"></i> Export 301 Redirects CSV
+    </a>
+    {% endif %}
+    <a href="{{ url_for('export_audit_csv') }}" class="btn btn-outline py-1.5 px-4 text-xs font-semibold">
+      <i class="fa-solid fa-file-csv mr-1 text-emerald-600"></i> Export Audit CSV
+    </a>
+  </div>
 </div>
 
 <!-- Modern Results Table -->
@@ -106,27 +157,48 @@
       <tr>
         <th>Page Title &amp; URL</th>
         <th>Words</th>
-        <th>SEO Score</th>
-        <th>Verdict</th>
-        <th>Confidence</th>
+        <th>SEO Score (Before &rarr; After)</th>
+        <th>Verdict &amp; Status</th>
         <th>Analysis &amp; Problem Words</th>
+        <th>Content Action</th>
       </tr>
     </thead>
     <tbody>
       {% for r in results %}
       <tr>
-        <td class="max-w-[280px]">
+        <td class="max-w-[240px]">
           <a href="{{ r.url }}" target="_blank" class="font-semibold text-slate-900 hover:text-blue-600 block truncate">
             {{ r.title or r.url }}
           </a>
           <span class="text-xs text-slate-400 block truncate font-mono mt-0.5">{{ r.url }}</span>
-        </td>
-        <td class="font-mono font-medium text-slate-700">{{ r.word_count }}</td>
-        <td>
-          <span class="score-badge {{ 'score-good' if r.seo_score >= 80 else ('score-warn' if r.seo_score >= 50 else 'score-poor') }}">
-            {{ r.seo_score }}
+          {% if r.wp_item_id %}
+          <span class="inline-block text-[10px] font-mono bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded mt-1">
+            WP {{ r.wp_item_type }} #{{ r.wp_item_id }}
           </span>
+          {% endif %}
         </td>
+
+        <td class="font-mono text-xs font-medium text-slate-700 whitespace-nowrap">
+          {{ r.word_count }}
+          {% if r.optimized_word_count %}
+            <span class="text-emerald-600 font-bold">&rarr; {{ r.optimized_word_count }}</span>
+          {% endif %}
+        </td>
+
+        <td class="whitespace-nowrap">
+          <div class="flex items-center gap-1.5">
+            <span class="score-badge {{ 'score-good' if r.seo_score >= 80 else ('score-warn' if r.seo_score >= 50 else 'score-poor') }}">
+              {{ r.seo_score }}
+            </span>
+            {% if r.optimized_score %}
+              <i class="fa-solid fa-arrow-right text-slate-400 text-xs"></i>
+              <span class="score-badge {{ 'score-good' if r.optimized_score >= 80 else ('score-warn' if r.optimized_score >= 50 else 'score-poor') }}">
+                {{ r.optimized_score }}
+              </span>
+            {% endif %}
+          </div>
+        </td>
+
         <td>
           <span class="tag tag-{{ r.action }}">
             {% if r.action == 'KEEP' %}<i class="fa-solid fa-check mr-1"></i>{% endif %}
@@ -135,61 +207,39 @@
             {% if r.action == 'REMOVE' %}<i class="fa-solid fa-trash mr-1"></i>{% endif %}
             {{ r.action }}
           </span>
+          <div class="text-[11px] font-mono text-slate-500 mt-1">
+            Conf: {{ r.confidence }}%
+            {% if r.pruning_status and r.pruning_status != 'pending' %}
+              · <span class="text-emerald-700 font-bold uppercase">{{ r.pruning_status }}</span>
+            {% endif %}
+          </div>
         </td>
-        <td class="font-mono text-sm font-semibold text-slate-600">{{ r.confidence }}%</td>
-        <td class="max-w-[420px]">
-          <div class="text-sm text-slate-700 mb-1.5">{{ r.reasoning }}</div>
 
-          <!-- Problem Words & SEO Notes Display -->
+        <td class="max-w-[340px]">
+          <div class="text-xs text-slate-700 mb-1.5">{{ r.reasoning }}</div>
+
           {% if r.problem_words or r.seo_notes %}
-          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 mt-2">
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2 mt-1">
             {% if r.problem_words %}
-              <div class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-1 flex items-center gap-1">
-                <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Word-Level SEO Problems:
-              </div>
-              <div class="flex flex-wrap gap-1 mb-1.5">
-                {% if r.problem_words.missing_keywords %}
-                  {% for kw in r.problem_words.missing_keywords %}
-                    <span class="chip chip-danger" title="Keyword missing from body">
-                      <i class="fa-solid fa-xmark"></i> Missing: <strong>{{ kw }}</strong>
-                    </span>
-                  {% endfor %}
-                {% endif %}
-
-                {% if r.problem_words.low_density %}
-                  {% for kw, pct in r.problem_words.low_density %}
-                    <span class="chip chip-warning" title="Density under 0.5%">
-                      <i class="fa-solid fa-arrow-trend-down"></i> Low Density: <strong>{{ kw }}</strong> ({{ pct }}%)
-                    </span>
-                  {% endfor %}
-                {% endif %}
-
-                {% if r.problem_words.overused %}
-                  {% for word, cnt in r.problem_words.overused %}
-                    <span class="chip chip-warning" title="Overused word">
-                      <i class="fa-solid fa-repeat"></i> Overused: <strong>{{ word }}</strong> (x{{ cnt }})
-                    </span>
-                  {% endfor %}
-                {% endif %}
-
-                {% if r.problem_words.title_not_in_body %}
-                  {% for word in r.problem_words.title_not_in_body %}
-                    <span class="chip chip-info" title="Title word not in body">
-                      <i class="fa-solid fa-heading"></i> In Title Only: <strong>{{ word }}</strong>
-                    </span>
-                  {% endfor %}
-                {% endif %}
-
-                {% if not r.problem_words.missing_keywords and not r.problem_words.low_density and not r.problem_words.overused and not r.problem_words.title_not_in_body %}
-                  <span class="chip chip-success"><i class="fa-solid fa-check"></i> Word usage is well balanced</span>
-                {% endif %}
+              <div class="flex flex-wrap gap-1 mb-1">
+                {% for kw in r.problem_words.missing_keywords or [] %}
+                  <span class="chip chip-danger"><i class="fa-solid fa-xmark"></i> Missing: <strong>{{ kw }}</strong></span>
+                {% endfor %}
+                {% for kw, pct in r.problem_words.low_density or [] %}
+                  <span class="chip chip-warning"><i class="fa-solid fa-arrow-trend-down"></i> Low: <strong>{{ kw }}</strong> ({{ pct }}%)</span>
+                {% endfor %}
+                {% for word, cnt in r.problem_words.overused or [] %}
+                  <span class="chip chip-warning"><i class="fa-solid fa-repeat"></i> Overused: <strong>{{ word }}</strong> (x{{ cnt }})</span>
+                {% endfor %}
+                {% for word in r.problem_words.title_not_in_body or [] %}
+                  <span class="chip chip-info"><i class="fa-solid fa-heading"></i> Title-only: <strong>{{ word }}</strong></span>
+                {% endfor %}
               </div>
             {% endif %}
-
             {% if r.seo_notes %}
-            <details class="text-xs text-slate-500 mt-1">
-              <summary class="cursor-pointer font-mono font-semibold text-rose-600 hover:text-rose-700 uppercase">
-                {{ r.seo_notes|length }} Structural Signal(s)
+            <details class="text-xs text-slate-500">
+              <summary class="cursor-pointer font-mono font-semibold text-rose-600 uppercase">
+                {{ r.seo_notes|length }} Issue(s)
               </summary>
               <ul class="list-disc pl-4 mt-1 space-y-0.5">
                 {% for n in r.seo_notes %}<li>{{ n }}</li>{% endfor %}
@@ -198,6 +248,37 @@
             {% endif %}
           </div>
           {% endif %}
+        </td>
+
+        <td class="whitespace-nowrap">
+          <div class="flex flex-col gap-1.5">
+            {% if r.action == 'REMOVE' and r.pruning_status == 'pending' %}
+              <form method="post" action="{{ url_for('audit_page_optimize', page_id=r.id) }}" class="m-0">
+                <input type="hidden" name="operation" value="remove">
+                <button type="submit" class="btn btn-outline text-xs py-1.5 px-3 w-full text-rose-700 border-rose-200 hover:bg-rose-50">
+                  <i class="fa-solid fa-scissors"></i> Prune &amp; 301
+                </button>
+              </form>
+            {% elif r.action == 'CONSOLIDATE' and r.pruning_status == 'pending' %}
+              <form method="post" action="{{ url_for('audit_page_optimize', page_id=r.id) }}" class="m-0">
+                <input type="hidden" name="operation" value="consolidate">
+                <button type="submit" class="btn btn-primary text-xs py-1.5 px-3 w-full">
+                  <i class="fa-solid fa-code-merge"></i> Merge &amp; 301
+                </button>
+              </form>
+            {% elif r.pruning_status == 'pending' %}
+              <form method="post" action="{{ url_for('audit_page_optimize', page_id=r.id) }}" class="m-0">
+                <input type="hidden" name="operation" value="optimize">
+                <button type="submit" class="btn btn-amber text-xs py-1.5 px-3 w-full">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Optimize Content
+                </button>
+              </form>
+            {% endif %}
+
+            <a href="{{ url_for('audit_page_detail', page_id=r.id) }}" class="btn btn-outline text-xs py-1.5 px-3 w-full">
+              <i class="fa-solid fa-sliders"></i> {{ 'View Diff & Sync' if r.optimized_markdown or r.redirect_rule else 'Open Studio' }}
+            </a>
+          </div>
         </td>
       </tr>
       {% endfor %}
@@ -210,8 +291,14 @@
     <i class="fa-solid fa-radar"></i>
   </div>
   <h4 class="text-xl font-bold text-slate-800 mb-1">No Audit Run Yet</h4>
-  <p class="text-slate-500 max-w-md mx-auto text-sm">Enter any website URL in the box above and click "Run Deep Audit" to start scanning signals and problem words.</p>
+  <p class="text-slate-500 max-w-md mx-auto text-sm">Enter your WordPress, Wix, or public website URL above to crawl, score, optimize content, and apply pruning changes.</p>
 </div>
 {% endif %}
-{% endblock %}
 
+<script>
+function toggleAuditMode(mode) {
+  const wpBox = document.getElementById('wp-audit-fields');
+  if (wpBox) wpBox.style.display = (mode === 'wordpress') ? 'grid' : 'none';
+}
+</script>
+{% endblock %}

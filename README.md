@@ -33,16 +33,18 @@ zero duplicated business rules between the two.
 
 | | |
 |---|---|
-| 🔍 **Site audit & content pruning** | Crawls a site, scores each page (title/meta length, H1s, word count, internal links, canonical tags), flags near-duplicate pages by TF-IDF similarity, and recommends Keep / Refresh / Consolidate / Remove with a confidence score and plain-English reasoning — each score's specific issues are listed out individually, not just a bare number |
-| ✍️ **AI blog generation** | Writes an SEO-structured post (title, meta description, slug, Markdown body) from a topic and target keywords — humanized writing style (no AI filler phrases), with every paragraph enforced at 4+ lines of real content |
-| 🌱 **Token-free generation option** | Optionally use PrismML's open **Bonsai** model locally — no Hugging Face token needed at all, runs fully offline after the first download |
-| 🛠️ **SEO auto-optimize** | One click rewrites a draft to specifically fix its own flagged SEO issues, then re-scores it so you see the before/after |
-| 📊 **SEO scoring** | The same scoring engine grades both live pages and freshly generated drafts, so you can compare apples to apples |
-| 🚀 **Publishing** | Publish to a local HTML/Markdown file, or straight to WordPress via the REST API (Application Password auth) |
-| 📣 **Social auto-posting** | Optionally share a published post to X (Twitter), LinkedIn, or Facebook Pages |
-| 💾 **Persistence** | Every draft, edit, and publish is saved to a local SQLite database — nothing is lost on restart |
-| 📤 **CSV export** | Download any audit as a CSV for sharing or further analysis |
-| 🧪 **Tested** | 32 unit tests covering scoring, classification, duplicate detection, paragraph validation, and persistence — run automatically on every push via GitHub Actions |
+| 🔍 **Site audit & content pruning** | Crawls any site (including `sitemap.xml` for Wix/WordPress) or connects directly via the WordPress REST API, scores each page, flags near-duplicates by TF-IDF, and recommends Keep / Refresh / Consolidate / Remove |
+| ✨ **Content Optimization Studio** | Genuinely rewrites, prunes filler/duplicates, balances overused words, fixes title/meta/H1/alt text, expands thin paragraphs (≥4 sentences), and shows Before → After SEO scores & line-by-line diffs |
+| ✂️ **Consolidation & 301 Redirects** | Merges unique content from duplicate pages into canonical pages, generates 301 redirect rules (Wix CSV, WordPress Redirection CSV, `.htaccess`, Nginx), and unpublishes/trashes dead WordPress pages |
+| ✍️ **AI blog generation** | Writes an SEO-structured post (title, meta description, slug, Markdown body) from a topic and target keywords — humanized writing style, with every paragraph enforced at 4+ lines |
+| 🌱 **Token-free generation option** | Works both with Hugging Face LLMs / local **Bonsai** and with an offline SEO pruning & optimization engine when no API token is set |
+| 🛠️ **Inline editing & auto-optimize** | Edit any draft or audited page directly, re-score live, or click Auto-Optimize to fix flagged SEO issues |
+| 📊 **SEO scoring** | The same scoring engine grades live pages, audited pages, and generated/edited drafts |
+| 🚀 **Live WordPress sync & publishing** | Publish new posts OR update/unpublish/trash existing WordPress posts & pages via REST API, plus copy-ready HTML export for Wix |
+| 📣 **Social auto-posting** | Share published posts to X (Twitter), LinkedIn, or Facebook Pages (with Simulation Mode for testing) |
+| 💾 **Persistence** | Posts, audits, before/after optimizations, and redirect plans persist in SQLite (`content_desk.db`) |
+| 📤 **CSV export** | Download audit reports and 301 redirect CSVs |
+| 🧪 **Tested** | 46 unit & end-to-end tests covering crawling, optimization, consolidation, WordPress REST sync, persistence, and Flask routes |
 | 🖥️ **Two interfaces, one engine** | Flask web dashboard and a Tkinter desktop app, both calling the same `core/engine.py` |
 
 ## Architecture
@@ -125,10 +127,9 @@ Opens a native window with three tabs: Audit & Prune, Generate Blog, Publish.
 python -m unittest discover tests -v
 ```
 
-26 tests, no network required — covers SEO scoring rules, page classification,
-near-duplicate detection, slug generation, LLM response parsing, and the
-SQLite layer. These also run automatically on every push via GitHub Actions
-(see the badge above).
+46 tests, no network required — covers SEO scoring rules, page classification,
+near-duplicate detection, real content optimization & pruning, consolidation,
+WordPress REST API sync, SQLite persistence, and Flask end-to-end routes.
 
 ## What each feature needs
 

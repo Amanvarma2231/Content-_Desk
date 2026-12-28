@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}Optimize &amp; Prune: {{ page.title or page.url }} — Content Desk{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+  <div>
+    <div class="flex items-center gap-2 mb-1">
+      <a href="{{ url_for('audit') }}" class="text-xs text-slate-500 hover:text-slate-800 font-semibold flex items-center gap-1">
+        <i class="fa-solid fa-arrow-left"></i> Back to Audit Dashboard
+      </a>
+      <span class="text-slate-300">/</span>
+      <span class="tag tag-{{ page.action }}">{{ page.action }}</span>
+      <span class="text-xs font-mono uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700">{{ page.pruning_status }}</span>
+    </div>
+    <h3 class="text-2xl font-extrabold text-slate-900 m-0">{{ opt_title or page.url }}</h3>
+    <a href="{{ page.url }}" target="_blank" class="text-xs font-mono text-indigo-600 hover:underline">{{ page.url }}</a>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <form method="post" action="{{ url_for('audit_page_to_post', page_id=page.id) }}" class="m-0">
+      <button type="submit" class="btn btn-outline text-xs py-2 px-3">
+        <i class="fa-solid fa-newspaper text-emerald-600"></i> Save to Posts Ledger
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Before vs After Scorecard -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+  <div class="stat-card border-slate-200">
+    <div class="stat-icon bg-slate-100 text-slate-700"><i class="fa-solid fa-clock-rotate-left"></i></div>
+    <div>
+      <div class="stat-num text-slate-800">{{ page.seo_score }}/100</div>
+      <div class="stat-label">Original Score ({{ page.word_count }}w)</div>
+    </div>
+  </div>
+
+  <div class="stat-card border-emerald-200 bg-emerald-50/40">
+    <div class="stat-icon bg-emerald-100 text-emerald-700"><i class="fa-solid fa-rocket"></i></div>
+    <div>
+      <div class="stat-num text-emerald-700">
+        {{ page.optimized_score if page.optimized_score else '—' }}{% if page.optimized_score %}/100{% endif %}
+      </div>
+      <div class="stat-label">
+        Optimized Score{% if page.optimized_word_count %} ({{ page.optimized_word_count }}w){% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card border-amber-200 bg-amber-50/30">
+    <div class="stat-icon bg-amber-100 text-amber-700"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    <div>
+      <div class="stat-num text-amber-700">{{ page.seo_notes|length }}</div>
+      <div class="stat-label">Original Issues</div>
+    </div>
+  </div>
+
+  <div class="stat-card border-indigo-200 bg-indigo-50/30">
+    <div class="stat-icon bg-indigo-100 text-indigo-700"><i class="fa-solid fa-check-double"></i></div>
+    <div>
+      <div class="stat-num text-indigo-700">
+        {{ page.optimized_notes|length if page.optimized_markdown else '—' }}
+      </div>
+      <div class="stat-label">Remaining Issues</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <!-- Left 7 Cols: Content Editor, Before/After Diff, Copy-Ready HTML -->
+  <div class="lg:col-span-7 space-y-6">
+    <div class="card p-6 border-slate-200">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="showTab('editor')" id="tab-btn-editor" class="btn btn-primary text-xs py-1.5 px-3">
+            <i class="fa-solid fa-pen-to-square"></i> Edit Optimized Content
+          </button>
+          <button type="button" onclick="showTab('diff')" id="tab-btn-diff" class="btn btn-outline text-xs py-1.5 px-3">
+            <i class="fa-solid fa-code-compare"></i> Before / After Diff
+          </button>
+          <button type="button" onclick="showTab('html')" id="tab-btn-html" class="btn btn-outline text-xs py-1.5 px-3">
+            <i class="fa-solid fa-code"></i> Wix / CMS HTML Export
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Editable Optimized Content -->
+      <div id="tab-editor">
+        <form method="post" action="{{ url_for('audit_page_save', page_id=page.id) }}" class="space-y-4">
+          <div class="field">
+            <label for="optimized_title">SEO Title Tag (ideal 30-60 chars)</label>
+            <input type="text" id="optimized_title" name="optimized_title" value="{{ opt_title }}" required>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="field">
+              <label for="optimized_slug">URL Slug</label>
+              <input type="text" id="optimized_slug" name="optimized_slug" value="{{ page.optimized_slug or '' }}" placeholder="auto-generated-from-title">
+            </div>
+            <div class="field">
+              <label for="keywords_edit">Target Keywords (comma separated)</label>
+              <input type="text" id="keywords_edit" name="keywords" placeholder="e.g. content pruning, seo">
+            </div>
+          </div>
+          <div class="field">
+            <label for="optimized_meta">Meta Description (ideal 120-160 chars)</label>
+            <textarea id="optimized_meta" name="optimized_meta" rows="2">{{ opt_meta }}</textarea>
+          </div>
+          <div class="field">
+            <label for="optimized_markdown">Optimized Page Content (Markdown)</label>
+            <textarea id="optimized_markdown" name="optimized_markdown" rows="16" class="font-mono text-xs leading-relaxed">{{ opt_md }}</textarea>
+          </div>
+          <button type="submit" class="btn btn-accent w-full py-2.5 text-sm font-bold">
+            <i class="fa-solid fa-floppy-disk"></i> Save Manual Edits &amp; Re-Score SEO
+          </button>
+        </form>
+      </div>
+
+      <!-- Tab 2: Before / After Diff -->
+      <div id="tab-diff" class="hidden">
+        {% if diff_lines %}
+        <p class="text-xs text-slate-500 mb-3">Exact lines pruned (<span class="text-rose-600 font-bold">-</span>) and added/improved (<span class="text-emerald-600 font-bold">+</span>):</p>
+        <div class="bg-slate-950 text-slate-100 rounded-xl p-4 font-mono text-xs overflow-x-auto max-h-[520px] overflow-y-auto space-y-0.5">
+          {% for line in diff_lines %}
+            {% if line.startswith('+') and not line.startswith('+++') %}
+              <div class="text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded">{{ line }}</div>
+            {% elif line.startswith('-') and not line.startswith('---') %}
+              <div class="text-rose-400 bg-rose-950/40 px-2 py-0.5 rounded">{{ line }}</div>
+            {% elif line.startswith('@@') %}
+              <div class="text-sky-400 font-bold pt-2">{{ line }}</div>
+            {% else %}
+              <div class="text-slate-400 px-2">{{ line }}</div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-10 text-slate-500 text-sm">
+          Click <strong>Run Content Optimizer</strong> on the right to generate a Before/After diff.
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Tab 3: Wix / CMS Copy-Ready HTML -->
+      <div id="tab-html" class="hidden space-y-4">
+        <p class="text-xs text-slate-600">Using <strong>Wix</strong> or another hosted builder? Copy the optimized SEO title, meta description, and clean HTML below directly into your page editor.</p>
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-2">
+          <div><strong>Title Tag:</strong> <code>{{ opt_title }}</code></div>
+          <div><strong>Meta Description:</strong> <code>{{ opt_meta }}</code></div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-bold text-slate-700">Clean HTML Body</label>
+            <button type="button" onclick="copyText('export-html-box', this)" class="btn btn-outline text-xs py-1 px-2.5">
+              <i class="fa-solid fa-copy"></i> Copy HTML
+            </button>
+          </div>
+          <textarea id="export-html-box" rows="12" readonly class="font-mono text-xs bg-slate-50">{{ opt_html }}</textarea>
+        </div>
+        <div class="preview-pane border border-slate-200 p-4 rounded-xl">
+          {{ opt_html|safe }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right 5 Cols: Optimizer Engine, Consolidation/Pruning, Live WordPress Push -->
+  <div class="lg:col-span-5 space-y-6">
+
+    <!-- 1. Run / Re-run Content Optimizer -->
+    <div class="card p-6 border-slate-200">
+      <div class="card-title text-base font-bold text-slate-900">
+        <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i> Run Content Optimizer &amp; Pruner
+      </div>
+      <p class="text-xs text-slate-500 mb-4">Rewrites weak sections, prunes filler/duplicates, fixes H1/meta/title, expands thin paragraphs (&ge;4 sentences), and adds internal links.</p>
+
+      <form method="post" action="{{ url_for('audit_page_optimize', page_id=page.id) }}" class="space-y-3">
+        <input type="hidden" name="operation" value="optimize">
+        <div class="field">
+          <label for="opt_keywords">Target Keywords (optional)</label>
+          <input type="text" id="opt_keywords" name="keywords" placeholder="e.g. content pruning, on-page seo">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="field">
+            <label for="opt_tone">Tone</label>
+            <select id="opt_tone" name="tone">
+              <option value="informative">Informative</option>
+              <option value="professional">Professional</option>
+              <option value="conversational">Conversational</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="opt_hf_token">HF Token (optional)</label>
+            <input type="password" id="opt_hf_token" name="hf_token" value="{{ hf_token_default }}" placeholder="hf_... or leave blank">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-amber w-full py-2.5 text-sm font-bold shadow-md">
+          <i class="fa-solid fa-bolt"></i> Optimize &amp; Prune Content Now
+        </button>
+      </form>
+
+      {% if page.seo_notes %}
+      <div class="mt-4 pt-3 border-t border-slate-100 text-xs">
+        <div class="font-bold text-slate-700 mb-1">Original Issues Detected:</div>
+        <ul class="list-disc pl-4 text-slate-600 space-y-0.5">
+          {% for n in page.seo_notes %}<li>{{ n }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if page.optimized_markdown %}
+      <div class="mt-3 pt-3 border-t border-slate-100 text-xs">
+        <div class="font-bold text-emerald-700 mb-1">After Optimization Remaining Notes:</div>
+        {% if page.optimized_notes %}
+          <ul class="list-disc pl-4 text-slate-600 space-y-0.5">
+            {% for n in page.optimized_notes %}<li>{{ n }}</li>{% endfor %}
+          </ul>
+        {% else %}
+          <span class="chip chip-success"><i class="fa-solid fa-check"></i> Zero SEO issues remaining!</span>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- 2. Consolidate / Remove Pruning & 301 Redirects -->
+    <div class="card p-6 border-slate-200">
+      <div class="card-title text-base font-bold text-slate-900">
+        <i class="fa-solid fa-scissors text-rose-500"></i> Pruning, Consolidation &amp; 301 Redirects
+      </div>
+
+      <form method="post" action="{{ url_for('audit_page_optimize', page_id=page.id) }}" class="space-y-3 mb-4">
+        <input type="hidden" name="operation" value="consolidate">
+        <div class="field">
+          <label for="target_url">Consolidate (Merge into Stronger Page)</label>
+          <select id="target_url" name="target_url">
+            {% for rp in run_pages %}
+              {% if rp.id != page.id %}
+                <option value="{{ rp.url }}" {{ 'selected' if rp.url == page.duplicate_of_url }}>
+                  {{ rp.title or rp.url }} ({{ rp.seo_score }}/100)
+                </option>
+              {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary w-full py-2 text-xs font-bold">
+          <i class="fa-solid fa-code-merge"></i> Merge Unique Content &amp; Generate 301
+        </button>
+      </form>
+
+      <form method="post" action="{{ url_for('audit_page_optimize', page_id=page.id) }}" class="space-y-2 pt-3 border-t border-slate-100">
+        <input type="hidden" name="operation" value="remove">
+        <div class="field">
+          <label for="redirect_target">Prune / Remove Page &amp; Redirect To:</label>
+          <input type="text" id="redirect_target" name="redirect_target" value="/" placeholder="/">
+        </div>
+        <button type="submit" class="btn btn-outline w-full py-2 text-xs font-bold text-rose-700 border-rose-200 hover:bg-rose-50">
+          <i class="fa-solid fa-trash-can"></i> Mark Pruned &amp; Generate 301 Redirect
+        </button>
+      </form>
+
+      {% if redirect_data %}
+      <div class="mt-4 bg-slate-900 text-slate-100 rounded-xl p-3 text-xs font-mono space-y-2">
+        <div class="text-emerald-400 font-bold uppercase text-[11px]">301 Redirect Rules Ready:</div>
+        <div><span class="text-slate-400">.htaccess:</span><br><code>{{ redirect_data.htaccess }}</code></div>
+        <div><span class="text-slate-400">Wix CSV:</span><br><code>{{ redirect_data.wix_csv }}</code></div>
+        <div><span class="text-slate-400">WP Redirection CSV:</span><br><code>{{ redirect_data.wp_redirection_csv }}</code></div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- 3. Push Live Changes to WordPress -->
+    <div class="card p-6 border-slate-200">
+      <div class="card-title text-base font-bold text-slate-900">
+        <i class="fa-brands fa-wordpress text-blue-600"></i> Push Live Update / Prune to WordPress
+      </div>
+      <p class="text-xs text-slate-500 mb-3">Directly update the live post/page on WordPress, unpublish it to Draft, or move it to Trash.</p>
+
+      <form method="post" action="{{ url_for('audit_page_apply_wp', page_id=page.id) }}" class="space-y-3">
+        <div class="field">
+          <label for="wp_url">WordPress Site URL</label>
+          <input type="url" id="wp_url" name="wp_url" value="{{ wp_defaults.wp_url }}" placeholder="https://yoursite.com" required>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="field">
+            <label for="wp_user_sync">Username</label>
+            <input type="text" id="wp_user_sync" name="wp_user" value="{{ wp_defaults.wp_user }}" placeholder="admin">
+          </div>
+          <div class="field">
+            <label for="wp_pass_sync">App Password</label>
+            <input type="password" id="wp_pass_sync" name="wp_pass" value="{{ wp_defaults.wp_pass }}" placeholder="xxxx xxxx xxxx">
+          </div>
+        </div>
+        <div class="field">
+          <label for="wp_token_sync">Or WP.com OAuth Token (optional)</label>
+          <input type="password" id="wp_token_sync" name="wp_token" placeholder="Bearer token">
+        </div>
+        <div class="field">
+          <label for="wp_action">Action on WordPress</label>
+          <select id="wp_action" name="wp_action">
+            <option value="update">Update Live Content (Title, Body, Excerpt)</option>
+            <option value="draft">Prune: Unpublish (Set Status to Draft)</option>
+            <option value="trash">Prune: Move to Trash</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary w-full py-2.5 text-sm font-bold">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Apply to Live WordPress
+        </button>
+      </form>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function showTab(tab) {
+  ['editor', 'diff', 'html'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById('tab-btn-' + t);
+    if (t === tab) {
+      btn.classList.remove('btn-outline');
+      btn.classList.add('btn-primary');
+    } else {
+      btn.classList.remove('btn-primary');
+      btn.classList.add('btn-outline');
+    }
+  });
+}
+
+function copyText(id, btn) {
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.value).then(() => {
+    const old = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+    setTimeout(() => { btn.innerHTML = old; }, 2000);
+  });
+}
+</script>
+{% endblock %}

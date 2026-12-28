@@ -27,27 +27,61 @@
 
 <!-- 2-Column Main Workspace -->
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-  
-  <!-- Left Column: Content Preview & Markdown (7 Cols) -->
+
+  <!-- Left Column: Content Preview & Inline Editor (7 Cols) -->
   <div class="lg:col-span-7 space-y-6">
     <div class="card p-6 border-slate-200 shadow-sm">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
-        <div class="flex items-center gap-2 font-bold text-slate-800 text-sm">
-          <i class="fa-solid fa-file-lines text-emerald-600"></i> Article Content Preview
-        </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 mb-4">
         <div class="flex items-center gap-2">
-          <button onclick="copyMarkdown()" class="btn btn-outline text-xs py-1 px-2.5">
-            <i class="fa-solid fa-copy"></i> <span id="copy-text">Copy Markdown</span>
+          <button type="button" onclick="togglePostView('preview')" id="btn-view-preview" class="btn btn-primary text-xs py-1.5 px-3">
+            <i class="fa-solid fa-file-lines"></i> Preview
+          </button>
+          <button type="button" onclick="togglePostView('edit')" id="btn-view-edit" class="btn btn-outline text-xs py-1.5 px-3">
+            <i class="fa-solid fa-pen-to-square"></i> Edit Content
           </button>
         </div>
+        <button type="button" onclick="copyMarkdown()" class="btn btn-outline text-xs py-1.5 px-3">
+          <i class="fa-solid fa-copy"></i> <span id="copy-text">Copy Markdown</span>
+        </button>
       </div>
 
       <!-- Rendered Article Body -->
-      <div class="preview-pane border-0 p-0 text-slate-800">
+      <div id="post-preview-pane" class="preview-pane border-0 p-0 text-slate-800">
         <pre id="raw-markdown" class="hidden">{{ post.content_markdown }}</pre>
         <div id="formatted-content" class="prose max-w-none text-slate-700 font-normal leading-relaxed">
-          <!-- Formatted Content will display here -->
+          {{ rendered_html|safe }}
         </div>
+      </div>
+
+      <!-- Inline Edit Form -->
+      <div id="post-edit-pane" class="hidden">
+        <form method="post" action="{{ url_for('edit_post', post_id=post.id) }}" class="space-y-4">
+          <div class="field">
+            <label for="edit_title">Title</label>
+            <input type="text" id="edit_title" name="title" value="{{ post.title }}" required>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="field">
+              <label for="edit_slug">Slug</label>
+              <input type="text" id="edit_slug" name="slug" value="{{ post.slug }}">
+            </div>
+            <div class="field">
+              <label for="edit_keywords">Target Keywords</label>
+              <input type="text" id="edit_keywords" name="keywords" value="{{ post.keywords or '' }}">
+            </div>
+          </div>
+          <div class="field">
+            <label for="edit_meta">Meta Description</label>
+            <textarea id="edit_meta" name="meta_description" rows="2">{{ post.meta_description }}</textarea>
+          </div>
+          <div class="field">
+            <label for="edit_md">Content (Markdown)</label>
+            <textarea id="edit_md" name="content_markdown" rows="16" class="font-mono text-xs leading-relaxed">{{ post.content_markdown }}</textarea>
+          </div>
+          <button type="submit" class="btn btn-accent w-full py-2.5 text-sm font-bold">
+            <i class="fa-solid fa-floppy-disk"></i> Save Changes &amp; Re-Score
+          </button>
+        </form>
       </div>
     </div>
   </div>
@@ -77,7 +111,7 @@
         </div>
         <div>
           <span class="text-slate-400 block text-[10px] uppercase">Humanized</span>
-          <strong class="text-emerald-600 text-sm font-bold">✓ Pass</strong>
+          <strong class="text-emerald-600 text-sm font-bold">&#10003; Pass</strong>
         </div>
       </div>
 
@@ -86,7 +120,7 @@
         <div class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
           <i class="fa-solid fa-list-check text-rose-500"></i> Problem Words &amp; Keyword Issues
         </div>
-        
+
         {% set pw = post.problem_words or {} %}
         <div class="flex flex-wrap gap-1.5 mb-3">
           {% if pw.missing_keywords %}
@@ -114,7 +148,7 @@
           {% endif %}
 
           {% if not pw.missing_keywords and not pw.low_density and not pw.overused and not pw.title_not_in_body %}
-            <span class="chip chip-success"><i class="fa-solid fa-circle-check"></i> No problem words detected! Great job!</span>
+            <span class="chip chip-success"><i class="fa-solid fa-circle-check"></i> No problem words detected!</span>
           {% endif %}
         </div>
 
@@ -130,20 +164,18 @@
         {% endif %}
       </div>
 
-      <!-- Prominent Auto-Optimize Action Button -->
-      {% if post.status != 'published' %}
+      <!-- Prominent Auto-Optimize Action Button (available for both draft & published posts) -->
       <form method="post" action="{{ url_for('optimize', post_id=post.id) }}">
         <input type="hidden" name="hf_token" value="{{ hf_token_default }}">
         <input type="hidden" name="model_name" value="deepgrove/Bonsai">
         <button class="btn btn-amber w-full py-3 text-sm font-bold shadow-md flex items-center justify-center gap-2" type="submit">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
-          <span>Auto-Optimize &amp; Fix All Issues (1-Click)</span>
+          <span>Auto-Optimize &amp; Prune Issues (1-Click)</span>
         </button>
       </form>
-      {% endif %}
     </div>
 
-    <!-- 2. Prominent Social Media Auto-Poster Panel -->
+    <!-- 2. Social Media Auto-Poster Panel -->
     <div class="card p-6 border-slate-200 shadow-sm bg-white">
       <div class="card-title text-base font-bold text-slate-900 mb-2 flex items-center justify-between">
         <span class="flex items-center gap-2">
@@ -174,8 +206,6 @@
       {% endif %}
 
       <form method="post" action="{{ url_for('social_post', post_id=post.id) }}" class="space-y-4">
-        
-        <!-- Simulate Mode Switch (Great for testing/demos!) -->
         <div class="bg-indigo-50/60 border border-indigo-200 rounded-xl p-3 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <i class="fa-solid fa-flask-vial text-indigo-600 text-lg"></i>
@@ -190,9 +220,7 @@
           </label>
         </div>
 
-        <!-- Platform Toggles -->
         <div class="space-y-3 pt-1">
-          <!-- 1. X (Twitter) -->
           <div class="border border-slate-200 rounded-xl p-3 hover:border-slate-300 transition-all">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800 m-0">
@@ -209,7 +237,6 @@
             </div>
           </div>
 
-          <!-- 2. LinkedIn -->
           <div class="border border-slate-200 rounded-xl p-3 hover:border-slate-300 transition-all">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800 m-0">
@@ -224,7 +251,6 @@
             </div>
           </div>
 
-          <!-- 3. Facebook -->
           <div class="border border-slate-200 rounded-xl p-3 hover:border-slate-300 transition-all">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800 m-0">
@@ -257,14 +283,15 @@
           <label for="target">Target Destination</label>
           <select id="target" name="target" onchange="document.getElementById('wp-fields').style.display = this.value==='wordpress' ? 'block' : 'none'">
             <option value="local">Local Filesystem (Static HTML/Markdown)</option>
-            <option value="wordpress">WordPress REST API</option>
+            <option value="wordpress">WordPress REST API {% if post.wp_item_id %}(Update Existing #{{ post.wp_item_id }}){% endif %}</option>
           </select>
         </div>
 
         <div id="wp-fields" class="space-y-2 pt-2" style="display: none;">
-          <input type="text" name="wp_url" placeholder="Site URL (https://yoursite.com)" class="text-xs">
-          <input type="text" name="wp_user" placeholder="Username" class="text-xs">
-          <input type="password" name="wp_pass" placeholder="Application Password" class="text-xs">
+          <input type="text" name="wp_url" value="{{ wp_defaults.wp_url }}" placeholder="Site URL (https://yoursite.com)" class="text-xs">
+          <input type="text" name="wp_user" value="{{ wp_defaults.wp_user }}" placeholder="Username" class="text-xs">
+          <input type="password" name="wp_pass" value="{{ wp_defaults.wp_pass }}" placeholder="Application Password" class="text-xs">
+          <input type="password" name="wp_token" placeholder="Or WP.com OAuth Token (optional)" class="text-xs">
         </div>
 
         <button class="btn btn-outline w-full py-2 text-sm font-bold" type="submit">
@@ -282,6 +309,20 @@ function toggleDetails(id) {
   if (el) el.classList.toggle('hidden');
 }
 
+function togglePostView(view) {
+  document.getElementById('post-preview-pane').classList.toggle('hidden', view !== 'preview');
+  document.getElementById('post-edit-pane').classList.toggle('hidden', view !== 'edit');
+  const prevBtn = document.getElementById('btn-view-preview');
+  const editBtn = document.getElementById('btn-view-edit');
+  if (view === 'preview') {
+    prevBtn.classList.replace('btn-outline', 'btn-primary');
+    editBtn.classList.replace('btn-primary', 'btn-outline');
+  } else {
+    editBtn.classList.replace('btn-outline', 'btn-primary');
+    prevBtn.classList.replace('btn-primary', 'btn-outline');
+  }
+}
+
 function copyMarkdown() {
   const md = document.getElementById('raw-markdown').innerText;
   navigator.clipboard.writeText(md).then(() => {
@@ -290,22 +331,5 @@ function copyMarkdown() {
     setTimeout(() => { btn.innerText = 'Copy Markdown'; }, 2000);
   });
 }
-
-// Simple Markdown parser for client preview
-window.addEventListener('DOMContentLoaded', () => {
-  const raw = document.getElementById('raw-markdown').innerText;
-  let html = raw
-    .replace(/^# (.*$)/gim, '<h1 class="text-2xl font-bold mb-4 mt-2 text-slate-900">$1</h1>')
-    .replace(/^## (.*$)/gim, '<h2 class="text-xl font-bold mb-3 mt-6 text-slate-800 pb-1 border-b border-slate-100">$1</h2>')
-    .replace(/^### (.*$)/gim, '<h3 class="text-lg font-bold mb-2 mt-4 text-slate-800">$1</h3>')
-    .replace(/^\> (.*$)/gim, '<blockquote class="border-l-4 border-emerald-500 pl-4 py-1 italic bg-slate-50 rounded text-slate-600 my-4">$1</blockquote>')
-    .replace(/\*\*(.*)\*\*/gim, '<strong>$1</strong>')
-    .replace(/\*(.*)\*/gim, '<em>$1</em>')
-    .replace(/^- (.*$)/gim, '<li class="ml-4 list-disc text-slate-700 my-1">$1</li>')
-    .replace(/\n\s*\n/gim, '</p><p class="mb-4 text-slate-700 leading-relaxed">');
-
-  document.getElementById('formatted-content').innerHTML = '<p class="mb-4 text-slate-700 leading-relaxed">' + html + '</p>';
-});
 </script>
 {% endblock %}
-
